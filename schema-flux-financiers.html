@@ -1,0 +1,368 @@
+<title>Flux financiers Nexus</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; the flow diagram first, then one card per numbered flow, then the audit of Remi's sheet. */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --ink: #14213a;
+  --muted: #5a6478;
+  --line: #ccd3df;
+  --accent: #2457d6;
+  --accent-soft: #e6edfc;
+  --ok: #1d7a4b;
+  --ok-soft: #e3f3ea;
+  --cond: #9a5c06;
+  --cond-soft: #fbf0dc;
+  --no: #b3261e;
+  --no-soft: #fbe5e3;
+  --later: #66708a;
+  --later-soft: #eceff4;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1320; --surface: #171f30; --ink: #e5e9f2; --muted: #9ba5ba; --line: #2d3950;
+    --accent: #7097ff; --accent-soft: #1d2a4a;
+    --ok: #4cc48b; --ok-soft: #15302a; --cond: #e3a94c; --cond-soft: #33281a;
+    --no: #f27a70; --no-soft: #3a1d1f; --later: #9aa4bb; --later-soft: #222b3d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1320; --surface: #171f30; --ink: #e5e9f2; --muted: #9ba5ba; --line: #2d3950;
+  --accent: #7097ff; --accent-soft: #1d2a4a;
+  --ok: #4cc48b; --ok-soft: #15302a; --cond: #e3a94c; --cond-soft: #33281a;
+  --no: #f27a70; --no-soft: #3a1d1f; --later: #9aa4bb; --later-soft: #222b3d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body);
+  font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px; display: flex; flex-direction: column; gap: 44px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(28px, 4.4vw, 42px); line-height: 1.08; font-weight: 700; }
+h2 { font-size: 24px; font-weight: 600; }
+h3 { font-size: 17px; font-weight: 600; line-height: 1.25; }
+p { margin: 0; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 14px; }
+header .lede { max-width: 68ch; color: var(--muted); font-size: 16px; }
+
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.key { border-top: 2px solid var(--ink); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.key b { font-family: var(--f-display); font-size: 17px; font-weight: 600; }
+.key p { color: var(--muted); }
+
+section { display: flex; flex-direction: column; gap: 18px; }
+.sec-head { display: flex; flex-direction: column; gap: 6px; }
+.sec-head p { color: var(--muted); max-width: 70ch; }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; padding: 12px; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.box.main { stroke: var(--accent); stroke-width: 2.5; fill: var(--accent-soft); }
+.box.you { stroke: var(--ink); stroke-width: 2; }
+.box.ext { fill: var(--bg); }
+.box.later { stroke: var(--later); stroke-dasharray: 6 5; fill: var(--bg); }
+.t-title { font-family: var(--f-display); font-weight: 600; font-size: 17px; fill: var(--ink); }
+.t-sub { font-family: var(--f-body); font-size: 12.5px; fill: var(--muted); }
+.t-tag { font-family: var(--f-mono); font-size: 11px; fill: var(--accent); letter-spacing: 0.03em; }
+.t-lbl { font-family: var(--f-body); font-size: 12px; fill: var(--muted); font-style: italic; }
+.ar { fill: none; stroke-width: 2.2; }
+.ar.ok { stroke: var(--ok); }
+.ar.cond { stroke: var(--cond); }
+.ar.in { stroke: var(--muted); }
+.ar.later { stroke: var(--later); stroke-dasharray: 6 5; }
+.mk-ok { fill: var(--ok); } .mk-cond { fill: var(--cond); } .mk-in { fill: var(--muted); } .mk-later { fill: var(--later); }
+.bd circle { stroke-width: 2; fill: var(--surface); }
+.bd text { font-family: var(--f-mono); font-size: 12px; font-weight: 500; text-anchor: middle; dominant-baseline: central; }
+.bd.ok circle { stroke: var(--ok); } .bd.ok text { fill: var(--ok); }
+.bd.cond circle { stroke: var(--cond); } .bd.cond text { fill: var(--cond); }
+.bd.later circle { stroke: var(--later); } .bd.later text { fill: var(--later); }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { display: inline-block; width: 26px; height: 0; border-top: 2.5px solid; }
+.legend .l-ok { border-color: var(--ok); } .legend .l-cond { border-color: var(--cond); }
+.legend .l-later { border-color: var(--later); border-top-style: dashed; } .legend .l-in { border-color: var(--muted); }
+
+.chip { display: inline-block; font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; white-space: nowrap; font-weight: 500; }
+.chip.ok { color: var(--ok); background: var(--ok-soft); }
+.chip.cond { color: var(--cond); background: var(--cond-soft); }
+.chip.no { color: var(--no); background: var(--no-soft); }
+.chip.later { color: var(--later); background: var(--later-soft); }
+
+.flows { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.flow { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.flow-head { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; }
+.num { width: 30px; height: 30px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-family: var(--f-mono); font-size: 13px; font-weight: 500; grid-row: span 2; }
+.num.ok { color: var(--ok); border-color: var(--ok); } .num.cond { color: var(--cond); border-color: var(--cond); } .num.later { color: var(--later); border-color: var(--later); }
+.route { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+.flow ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.flow .ref { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
+.fig { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; width: 22%; }
+td:nth-child(2) { width: 13%; }
+
+.note { border: 1px solid var(--line); border-left: 4px solid var(--cond); background: var(--surface); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
+.note b { font-family: var(--f-display); font-size: 16px; }
+.note p { color: var(--muted); font-size: 14px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Schéma de groupe · version légale · taux au 17/11/2026</span>
+    <h1>Comment faire circuler l'argent de Nexus, légalement</h1>
+    <p class="lede">Version du schéma de Remi adaptée à votre situation : cofondateur et dirigeant de Nexus Intelligence SAS, levée d'environ 500 k€ prévue, une seule société opérationnelle. Chaque flux porte son statut juridique et le texte qui le fonde. Ce qui ne passait pas dans le schéma de Remi est listé en bas de page.</p>
+  </header>
+
+  <div class="keys">
+    <div class="key"><b>Le salaire d'abord</b><p>Tant que Nexus est une startup financée par des investisseurs, votre argent passe par le salaire et les frais réels. Pas de dividendes avant la rentabilité.</p></div>
+    <div class="key"><b>Le plus gros levier est chez Nexus</b><p>CIR, CII et statut JEI rendent du cash à la société ou réduisent ses charges sociales. C'est là que le gain légal est le plus grand.</p></div>
+    <div class="key"><b>La holding reporte l'impôt</b><p>Elle sert à la revente et au réinvestissement. Elle ne fait pas disparaître l'impôt : sortir l'argent vers vous coûte toujours 31,4 %.</p></div>
+  </div>
+
+  <section>
+    <div class="sec-head">
+      <span class="eyebrow">Le schéma</span>
+      <h2>Les flux, du chiffre d'affaires à votre poche</h2>
+    </div>
+    <div class="diagram" role="img" aria-label="Schéma des flux : investisseurs et clients vers Nexus Intelligence SAS ; Nexus vers vous (salaire, frais, épargne salariale) ; crédits d'impôt vers Nexus ; vos actions apportées à votre holding ; dividendes de Nexus vers la holding puis vers vous ; réinvestissement ; SCI plus tard.">
+      <svg viewBox="0 0 1000 720" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="m-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-ok"/></marker>
+          <marker id="m-cond" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-cond"/></marker>
+          <marker id="m-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-in"/></marker>
+          <marker id="m-later" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-later"/></marker>
+        </defs>
+
+        <!-- arrows -->
+        <path class="ar in" d="M250 84 C250 122 420 112 420 147" marker-end="url(#m-in)"/>
+        <text class="t-lbl" x="296" y="126" text-anchor="end">levée, contre des actions</text>
+        <path class="ar in" d="M750 84 C750 122 580 112 580 147" marker-end="url(#m-in)"/>
+        <text class="t-lbl" x="704" y="126">chiffre d'affaires</text>
+
+        <path class="ar cond" d="M740 202 H 684" marker-end="url(#m-cond)"/>
+        <path class="ar ok" d="M360 254 C360 292 230 284 230 316" marker-end="url(#m-ok)"/>
+        <path class="ar ok" d="M500 254 V 466" marker-end="url(#m-ok)"/>
+        <path class="ar ok" d="M100 420 V 545 H 316" marker-end="url(#m-ok)"/>
+        <path class="ar ok" d="M320 495 H 220 V 424" marker-end="url(#m-ok)"/>
+        <path class="ar ok" d="M500 570 V 626" marker-end="url(#m-ok)"/>
+        <path class="ar later" d="M680 520 H 716" marker-end="url(#m-later)"/>
+        <path class="ar later" d="M850 470 V 380 H 640 V 258" marker-end="url(#m-later)"/>
+
+        <!-- boxes -->
+        <rect class="box ext" x="110" y="20" width="280" height="64" rx="8"/>
+        <text class="t-title" x="126" y="47">Investisseurs</text>
+        <text class="t-sub" x="126" y="68">Levée prévue ≈ 500 k€</text>
+
+        <rect class="box ext" x="610" y="20" width="280" height="64" rx="8"/>
+        <text class="t-title" x="626" y="47">Clients</text>
+        <text class="t-sub" x="626" y="68">Nexus B2B · Nexus Back</text>
+
+        <rect class="box main" x="320" y="150" width="360" height="104" rx="10"/>
+        <text class="t-tag" x="338" y="174">SOCIÉTÉ OPÉRATIONNELLE</text>
+        <text class="t-title" x="338" y="198">Nexus Intelligence SAS</text>
+        <text class="t-sub" x="338" y="220">IS 15 % jusqu'à 42 500 €, 25 % au-delà</text>
+        <text class="t-sub" x="338" y="239">Paie salaires, R&amp;D, frais pro</text>
+
+        <rect class="box ext" x="740" y="162" width="240" height="80" rx="8"/>
+        <text class="t-title" x="756" y="190">Crédits d'impôt</text>
+        <text class="t-sub" x="756" y="212">CIR · CII · statut JEI</text>
+        <text class="t-sub" x="756" y="230">remboursés à Nexus</text>
+
+        <rect class="box you" x="20" y="320" width="280" height="100" rx="10"/>
+        <text class="t-tag" x="38" y="344">VOUS</text>
+        <text class="t-title" x="38" y="368">Dirigeant, cofondateur</text>
+        <text class="t-sub" x="38" y="390">Assimilé salarié</text>
+        <text class="t-sub" x="38" y="408">IR au barème · PFU 31,4 %</text>
+
+        <rect class="box" x="320" y="470" width="360" height="100" rx="10"/>
+        <text class="t-tag" x="338" y="494">HOLDING PERSONNELLE · SAS À L'IS</text>
+        <text class="t-title" x="338" y="518">Votre holding</text>
+        <text class="t-sub" x="338" y="539">Détient vos actions Nexus</text>
+        <text class="t-sub" x="338" y="557">Régime mère-fille · art. 150-0 B ter</text>
+
+        <rect class="box later" x="720" y="470" width="260" height="100" rx="10"/>
+        <text class="t-tag" x="738" y="494" style="fill: var(--later)">PLUS TARD, SI BESOIN</text>
+        <text class="t-title" x="738" y="518">SCI</text>
+        <text class="t-sub" x="738" y="539">Seulement si Nexus a besoin</text>
+        <text class="t-sub" x="738" y="557">de locaux (bureau, ferme)</text>
+
+        <rect class="box ext" x="360" y="630" width="280" height="70" rx="8"/>
+        <text class="t-title" x="378" y="658">Réinvestir</text>
+        <text class="t-sub" x="378" y="680">Autres sociétés · SCI · placements</text>
+
+        <!-- badges -->
+        <g class="bd ok"><circle cx="262" cy="285" r="12"/><text x="262" y="285">1</text></g>
+        <g class="bd cond"><circle cx="292" cy="278" r="12"/><text x="292" y="278">2</text></g>
+        <g class="bd later"><circle cx="322" cy="276" r="12"/><text x="322" y="276">3</text></g>
+        <g class="bd cond"><circle cx="712" cy="202" r="12"/><text x="712" y="202">4</text></g>
+        <g class="bd ok"><circle cx="100" cy="486" r="12"/><text x="100" y="486">5</text></g>
+        <g class="bd ok"><circle cx="500" cy="362" r="12"/><text x="500" y="362">6</text></g>
+        <g class="bd ok"><circle cx="270" cy="495" r="12"/><text x="270" y="495">7</text></g>
+        <g class="bd ok"><circle cx="500" cy="598" r="12"/><text x="500" y="598">8</text></g>
+        <g class="bd later"><circle cx="745" cy="380" r="12"/><text x="745" y="380">9</text></g>
+      </svg>
+    </div>
+    <div class="legend">
+      <span><i class="l-ok"></i>Légal</span>
+      <span><i class="l-cond"></i>Légal sous conditions</span>
+      <span><i class="l-later"></i>Plus tard ou si besoin</span>
+      <span><i class="l-in"></i>Argent qui entre</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="eyebrow">Flux par flux</span>
+      <h2>Ce que chaque flèche permet, et à quelles conditions</h2>
+    </div>
+    <div class="flows">
+      <article class="flow">
+        <div class="flow-head"><span class="num ok">1</span><h3>Salaire de dirigeant</h3><span class="route">Nexus → vous · <span class="chip ok">Légal</span></span></div>
+        <ul>
+          <li>Président ou DG de SAS : assimilé salarié, protection sociale et retraite du régime général (pas d'assurance chômage).</li>
+          <li>Votre budget prévoit <span class="fig">≈ 10 630 €</span> brut par mois et par fondateur, financé par la levée.</li>
+          <li>Pour valider 4 trimestres de retraite : au moins <span class="fig">600 h × SMIC</span> brut sur l'année.</li>
+          <li>Fixé par une décision des associés ou du conseil, comme le prévoient les statuts et le pacte.</li>
+        </ul>
+        <p class="ref">art. L. 311-3, 23° CSS · art. 79 CGI</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num cond">2</span><h3>Frais professionnels réels</h3><span class="route">Nexus → vous · <span class="chip cond">Sous conditions</span></span></div>
+        <ul>
+          <li>Remboursés sur justificatif, non imposables s'ils sont réels et pour Nexus.</li>
+          <li>Voiture personnelle : indemnités kilométriques au barème fiscal, avec journal de bord. Exemple 5 CV, 10 000 km : <span class="fig">≈ 4 965 €</span>, +20 % pour une électrique.</li>
+          <li>Restaurant : avec un client ou prospect nommé et l'objet noté. Vos repas seuls ne passent pas.</li>
+          <li>Ordinateur, téléphone, bureau : achetés par Nexus, TVA récupérée. L'usage privé est un avantage en nature.</li>
+          <li>Télétravail : allocation exonérée dans la limite URSSAF (≈ 2,70 € par jour télétravaillé).</li>
+        </ul>
+        <p class="ref">art. 39-1 et 81-1° CGI · BOSS Frais professionnels</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num later">3</span><h3>Épargne salariale</h3><span class="route">Nexus → vous · <span class="chip later">Dès le 1er salarié</span></span></div>
+        <ul>
+          <li>Ouverte au dirigeant dès que Nexus emploie au moins un salarié.</li>
+          <li>Intéressement placé sur un PEE : pas d'impôt sur le revenu (CSG-CRDS seulement), forfait social 0 % sous 50 salariés, déductible pour Nexus.</li>
+          <li>Plafond individuel : 75 % du PASS. Abondement de Nexus sur le PEE : jusqu'à 8 % du PASS.</li>
+          <li>Mêmes règles pour tous les salariés, sinon l'exonération tombe.</li>
+        </ul>
+        <p class="ref">art. L. 3312-3, L. 3314-8, L. 3332-11 C. trav.</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num cond">4</span><h3>CIR, CII et statut JEI</h3><span class="route">État → Nexus · <span class="chip cond">Sous conditions</span></span></div>
+        <ul>
+          <li>Les modèles de prévision de prix et le matcher IA local peuvent relever du CII (20 % des dépenses, plafond 400 k€) ou du CIR (30 %) s'il y a une vraie incertitude technique.</li>
+          <li>Pour une jeune PME, le crédit est remboursé en cash sans attendre trois ans.</li>
+          <li>JEI (moins de 8 ans, R&amp;D ≥ 15 % des charges) : exonération de cotisations patronales sur les salaires de R&amp;D, fondateurs compris sous conditions. Régime à revérifier, il a changé depuis 2024.</li>
+          <li>Dossier technique obligatoire : état de l'art, temps passé, résultats. C'est le premier point contrôlé.</li>
+        </ul>
+        <p class="ref">art. 244 quater B, 199 ter B et 44 sexies-0 A CGI</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num ok">5</span><h3>Apport de vos actions à la holding</h3><span class="route">vous → holding · <span class="chip ok">Légal</span></span></div>
+        <ul>
+          <li>Vous apportez vos actions Nexus à votre holding, contre des actions de la holding.</li>
+          <li>La plus-value d'apport est mise en report : <span class="fig">0 €</span> d'impôt au moment de l'apport.</li>
+          <li>Si la holding revend dans les 3 ans : réinvestir au moins 60 % du prix dans une activité économique sous 2 ans, sinon le report tombe.</li>
+          <li>À faire avant toute discussion de rachat. Vérifier le pacte d'associés (agrément, transfert à une holding) et faire évaluer les titres.</li>
+        </ul>
+        <p class="ref">art. 150-0 B ter CGI</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num ok">6</span><h3>Dividendes de Nexus à la holding</h3><span class="route">Nexus → holding · <span class="chip ok">Légal</span></span></div>
+        <ul>
+          <li>Régime mère-fille : au moins 5 % du capital, détenu 2 ans.</li>
+          <li>Exemple : <span class="fig">100 000 €</span> de dividendes, seuls 5 % sont taxés à l'IS, soit <span class="fig">750 €</span> à 15 % ou <span class="fig">1 250 €</span> à 25 %. Versés à vous directement : <span class="fig">31 400 €</span>.</li>
+          <li>Peu probable avant plusieurs années : une startup qui a levé réinvestit ses bénéfices.</li>
+        </ul>
+        <p class="ref">art. 145 et 216 CGI</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num ok">7</span><h3>Dividendes de la holding à vous</h3><span class="route">holding → vous · <span class="chip ok">Légal</span></span></div>
+        <ul>
+          <li>Seulement ce dont vous avez besoin personnellement.</li>
+          <li>PFU <span class="fig">31,4 %</span> (12,8 % d'IR + 18,6 % de prélèvements sociaux) depuis le 01/01/2026, ou option pour le barème.</li>
+          <li>Vos dépenses personnelles ne passent jamais par la holding : c'est un abus de biens sociaux.</li>
+        </ul>
+        <p class="ref">art. 200 A CGI · LFSS 2026 · art. L. 242-6 C. com.</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num ok">8</span><h3>Réinvestir depuis la holding</h3><span class="route">holding → réinvestissement · <span class="chip ok">Légal</span></span></div>
+        <ul>
+          <li>Prendre des parts dans d'autres sociétés, financer une SCI, placer la trésorerie.</li>
+          <li>C'est le vrai intérêt de la holding : réinvestir 100 % des dividendes au lieu de 68,6 %.</li>
+          <li>Coût annuel à prévoir : comptabilité et juridique, de l'ordre de 1 500 à 3 000 € (estimation).</li>
+        </ul>
+        <p class="ref">art. 145 CGI · art. 150-0 B ter CGI</p>
+      </article>
+
+      <article class="flow">
+        <div class="flow-head"><span class="num later">9</span><h3>SCI qui loue des locaux à Nexus</h3><span class="route">SCI → Nexus · <span class="chip later">Si besoin</span></span></div>
+        <ul>
+          <li>Seulement si Nexus a réellement besoin de locaux : bureau, stock, ferme de téléphones.</li>
+          <li>Loyer au prix du marché et bail écrit. Un loyer gonflé est un acte anormal de gestion.</li>
+          <li>SCI à l'IR : loyers moins intérêts et charges imposés chez vous, même si le cash rembourse le crédit. SCI à l'IS : amortissement, mais plus-value plus lourde à la revente.</li>
+          <li>Le bail entre Nexus et une société à vous est une convention réglementée, à déclarer aux associés.</li>
+        </ul>
+        <p class="ref">art. 39-1 CGI · art. L. 227-10 C. com.</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <span class="eyebrow">Contrôle du schéma de Remi</span>
+      <h2>Ce qui ne passe pas tel quel</h2>
+      <p>Chaque ligne du tableau d'optimisation de Remi, avec son statut et la version qui tient en cas de contrôle.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Élément</th><th>Statut</th><th>Pourquoi</th><th>Version légale</th></tr></thead>
+        <tbody>
+          <tr><td>Voiture électrique en LLD (10 900 €/an) en plus des IK sur 10 000 km</td><td><span class="chip no">Non en l'état</span></td><td>Les mêmes trajets seraient payés deux fois. L'usage privé d'une voiture de société est un avantage en nature imposable. La TVA sur le loyer d'une voiture particulière ne se récupère pas.</td><td>Choisir l'un ou l'autre : IK sur votre voiture, ou voiture de société avec avantage en nature déclaré (abattement prévu pour l'électrique).</td></tr>
+          <tr><td>Loyer perso 300 €/mois « sans flat tax »</td><td><span class="chip no">Non en l'état</span></td><td>Un loyer versé par la société pour votre logement est un revenu foncier, imposé chez vous. L'allocation télétravail n'est exonérée que dans la limite URSSAF.</td><td>Allocation forfaitaire télétravail, ou bail d'une pièce dédiée au prix du marché, déclaré dans vos revenus fonciers.</td></tr>
+          <tr><td>Aide à domicile CESU (2 421 €) et crédit d'impôt</td><td><span class="chip cond">Sous conditions</span></td><td>L'aide doit être ouverte à tous les salariés selon les mêmes règles, dans le plafond annuel exonéré. Réservée au dirigeant, c'est un avantage en nature.</td><td>À mettre en place quand Nexus aura des salariés, par décision écrite applicable à tous.</td></tr>
+          <tr><td>Indemnités kilométriques (6 500 €)</td><td><span class="chip cond">Sous conditions</span></td><td>Véhicule personnel, trajets professionnels réels, barème fiscal selon la puissance. Le montant n'est pas un objectif à atteindre.</td><td>Journal de bord (date, client, km), barème de l'année.</td></tr>
+          <tr><td>Repas d'affaires (2 par semaine, 5 400 €)</td><td><span class="chip cond">Sous conditions</span></td><td>Déductibles si l'invité et l'objet sont identifiés. Un rythme fixe ressemble à des repas personnels.</td><td>Note sur chaque facture : qui, quelle société, quel sujet.</td></tr>
+          <tr><td>Tech, télécoms et mobilier</td><td><span class="chip ok">Légal</span></td><td>Biens de la société pour un usage professionnel. La part d'usage privé reste un avantage en nature.</td><td>Facture au nom de Nexus, matériel inscrit à l'actif.</td></tr>
+          <tr><td>Financement croisé par convention de trésorerie</td><td><span class="chip cond">Sous conditions</span></td><td>Autorisé entre sociétés liées par le capital, avec convention écrite et intérêts au taux de marché.</td><td>Sans objet pour vous tant que Nexus est votre seule société.</td></tr>
+          <tr><td>Loyer SCI 24 000 € « pas taxé chez vous »</td><td><span class="chip no">Faux</span></td><td>Le loyer est légal au prix du marché, mais avec une SCI à l'IR, le résultat foncier est imposé chez l'associé.</td><td>Voir flux 9 : SCI seulement pour un vrai besoin, régime IR ou IS choisi en connaissance de cause.</td></tr>
+          <tr><td>Management fees de la holding (30 000 €)</td><td><span class="chip cond">À éviter pour vous</span></td><td>Il faut une prestation réelle, facturée au prix de marché. Vous êtes déjà payé par Nexus pour la diriger, et les investisseurs refusent en général ce flux.</td><td>Rester salarié de Nexus.</td></tr>
+          <tr><td>Intégration fiscale</td><td><span class="chip no">Impossible</span></td><td>Il faut que la holding détienne au moins 95 % de la filiale. Nexus a plusieurs associés.</td><td>Aucune.</td></tr>
+          <tr><td>Remontée de 100 000 € au régime mère-fille</td><td><span class="chip ok">Légal</span></td><td>Calcul correct : 5 % taxés à l'IS. Au taux de 15 %, c'est 750 € au lieu de 1 250 €.</td><td>Voir flux 6.</td></tr>
+          <tr><td>Dividendes à la flat tax de 30 %</td><td><span class="chip cond">Taux dépassé</span></td><td>Le PFU est de 31,4 % depuis le 1er janvier 2026.</td><td>Refaire les calculs à 31,4 %.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="note">
+    <b>Hypothèses et limites</b>
+    <p>Hypothèses : vous êtes cofondateur et dirigeant (président ou DG) de Nexus Intelligence SAS avec Remi, une levée d'environ 500 k€ est prévue, et Nexus ne versera pas de dividendes avant d'être rentable. Les taux sont ceux connus au 17/11/2026 et changent chaque année avec la loi de finances.</p>
+    <p>Ce schéma n'est pas un avis juridique. Faites valider la holding, l'apport des titres et le dossier CIR/CII par un expert-comptable ou un avocat fiscaliste avant de signer.</p>
+  </div>
+</div>
