@@ -6,7 +6,7 @@ import { SimProvider } from "./sim/state.jsx";
 import Simulateur from "./sim/Simulateur.jsx";
 import Flux from "./views/Flux.jsx";
 import Crm, { DealModal } from "./views/Crm.jsx";
-import Factures, { InvoiceModal, SocieteModal, XmlModal } from "./views/Factures.jsx";
+import Factures, { InvoiceModal, SocieteModal } from "./views/Factures.jsx";
 import Regles from "./views/Regles.jsx";
 
 const ROUTES = [
@@ -16,7 +16,7 @@ const ROUTES = [
   { id: "factures", label: "Factures", court: "Factures", icon: "file", View: Factures },
   { id: "regles", label: "Règles", court: "Règles", icon: "scale", View: Regles },
 ];
-const MODALS = { deal: DealModal, invoice: InvoiceModal, societe: SocieteModal, xml: XmlModal };
+const MODALS = { deal: DealModal, invoice: InvoiceModal, societe: SocieteModal };
 const routeDuHash = () => { const h = location.hash.slice(1); return ROUTES.some((r) => r.id === h) ? h : "simulateur"; };
 
 const sombreSysteme = () => !!window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;

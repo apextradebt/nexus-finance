@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { eur, eur2, fdate, todayISO, addDays } from "../lib/format.js";
 import { Icon, Field, toast, useModal } from "../lib/ui.jsx";
-import { useData, DataBanner, getCap } from "../lib/data.jsx";
+import { useData, DataBanner, telecharger } from "../lib/data.jsx";
 import { STATUTS, statutDe, totaux, newInvoice, nextNumero, ciiXML } from "../lib/factures.js";
 
 export default function Factures() {
@@ -64,8 +64,7 @@ export default function Factures() {
 const TVA = [20, 10, 5.5, 2.1, 0];
 
 export function InvoiceModal({ init, onClose }) {
-  const { data, canWrite, saveDoc, deleteDoc } = useData();
-  const { open } = useModal();
+  const { data, canWrite, saveDoc, deleteDoc, emettre: emettreDoc } = useData();
   const [f, setF] = useState(init);
   const [armeEmit, setArmeEmit] = useState(false);
   const [armeDel, setArmeDel] = useState(false);
@@ -96,20 +95,11 @@ export function InvoiceModal({ init, onClose }) {
     const g = propre(), errs = verifier(g);
     if (errs.length) { toast("Il manque " + errs.join(", ")); return; }
     if (!armeEmit) { setArmeEmit(true); return; }
-    const numero = nextNumero(data.factures, g.date);
-    try { await saveDoc("factures", { ...g, numero, statut: "emise", emiseLe: new Date().toISOString() }); onClose(); toast("Facture " + numero + " émise"); } catch { /* message déjà affiché */ }
+    try { const row = await emettreDoc(g); onClose(); toast("Facture " + row.numero + " émise"); } catch { /* message déjà affiché */ }
   };
   const payee = async () => { try { await saveDoc("factures", { ...f, statut: "payee", payeLe: todayISO() }); onClose(); toast("Facture payée"); } catch { /* message déjà affiché */ } };
   const supprimer = async () => { if (!armeDel) { setArmeDel(true); return; } await deleteDoc("factures", f.id); onClose(); toast("Brouillon supprimé"); };
-  const exporter = async () => {
-    const xml = ciiXML(f, data.societe);
-    const dl = await getCap("downloads");
-    if (dl) {
-      try { await dl.save({ filename: f.numero + ".xml", data: new Blob([xml], { type: "application/xml" }) }); toast("Fichier prêt"); return; }
-      catch (e) { if (e && e.code === "declined") return; }
-    }
-    open("xml", { nom: f.numero + ".xml", xml });
-  };
+  const exporter = () => { telecharger(f.numero + ".xml", ciiXML(f, data.societe), "application/xml"); toast("Fichier " + f.numero + ".xml téléchargé"); };
 
   return (
     <>
@@ -195,20 +185,6 @@ export function SocieteModal({ onClose }) {
         <Field id="s-email" label="E-mail de facturation" type="email" value={s.email} onChange={up("email")} />
       </div>
       <div className="modal-actions"><div /><div><button className="btn" type="button" onClick={onClose}>Annuler</button><button className="btn dark" type="button" onClick={enregistrer} disabled={!canWrite}>Enregistrer</button></div></div>
-    </>
-  );
-}
-
-export function XmlModal({ nom, xml, onClose }) {
-  const copier = (e) => {
-    const ta = e.currentTarget.closest(".modal").querySelector("textarea");
-    navigator.clipboard.writeText(xml).then(() => toast("Copié"), () => ta.select());
-  };
-  return (
-    <>
-      <h2>{nom}</h2><p className="note-s">Le téléchargement n'est pas disponible ici : copiez le contenu.</p>
-      <textarea className="tin" style={{ minHeight: 320, fontFamily: "ui-monospace,Consolas,monospace", fontSize: 12 }} readOnly value={xml} />
-      <div className="modal-actions"><div /><div><button className="btn" type="button" onClick={copier}>Copier</button><button className="btn dark" type="button" onClick={onClose}>Fermer</button></div></div>
     </>
   );
 }
