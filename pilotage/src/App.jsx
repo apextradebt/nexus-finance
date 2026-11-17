@@ -10,11 +10,11 @@ import Factures, { InvoiceModal, SocieteModal, XmlModal } from "./views/Factures
 import Regles from "./views/Regles.jsx";
 
 const ROUTES = [
-  { id: "simulateur", label: "Simulateur", View: Simulateur },
-  { id: "flux", label: "Flux d'argent", View: Flux },
-  { id: "crm", label: "CRM", View: Crm },
-  { id: "factures", label: "Factures", View: Factures },
-  { id: "regles", label: "Règles", View: Regles },
+  { id: "simulateur", label: "Simulateur", court: "Simulateur", icon: "calc", View: Simulateur },
+  { id: "flux", label: "Flux d'argent", court: "Flux", icon: "flow", View: Flux },
+  { id: "crm", label: "CRM", court: "CRM", icon: "users", View: Crm },
+  { id: "factures", label: "Factures", court: "Factures", icon: "file", View: Factures },
+  { id: "regles", label: "Règles", court: "Règles", icon: "scale", View: Regles },
 ];
 const MODALS = { deal: DealModal, invoice: InvoiceModal, societe: SocieteModal, xml: XmlModal };
 const routeDuHash = () => { const h = location.hash.slice(1); return ROUTES.some((r) => r.id === h) ? h : "simulateur"; };
@@ -70,6 +70,9 @@ export default function App() {
               <div id="view"><View /></div>
             </div>
           </div>
+          <nav className="tabbar" aria-label="Sections">
+            {ROUTES.map((r) => <a key={r.id} href={"#" + r.id} className={r.id === route ? "on" : ""} aria-current={r.id === route ? "page" : undefined}><Icon n={r.icon} />{r.court}</a>)}
+          </nav>
           {M ? <Modal key={modal.key} onClose={close}><M {...modal.props} onClose={close} /></Modal> : null}
           <Toaster />
         </ModalCtx.Provider>

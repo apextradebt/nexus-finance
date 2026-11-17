@@ -43,6 +43,7 @@ export default function Flux() {
           <div className="f"><span className="lbl">Financement de l'horlogerie par la holding de Remi</span><Num p="soc.pretHorlogerie" sfx="€" step={1000} big /></div>
           <div className="f"><span className="lbl">Capital de Nexus</span><div className="inbox"><input type="text" value={`Tom ${Math.round(T.p.partCapital * 100)} % · Remi ${Math.round(Rm.p.partCapital * 100)} %`} disabled aria-label="Capital" /><span>réglé dans le simulateur</span></div></div>
         </div>
+        <p className="note-s only-m" style={{ marginBottom: 8 }}>Faites glisser le schéma vers la gauche pour voir le côté de Remi →</p>
         <div className="flux-wrap">
           <svg viewBox="0 0 1100 640" role="img" aria-label="Flux d'argent entre Tom, Remi, leurs holdings, Nexus, la SCI et l'horlogerie de Remi">
             <defs>{["ok", "cond", "no", "in"].map((m) => (

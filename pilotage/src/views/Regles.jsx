@@ -33,9 +33,9 @@ export default function Regles() {
     <>
       <div className="title-row"><div><h1>Règles et limites</h1><p>Ce que le simulateur applique. Chiffres connus au 17/11/2026 : à revérifier chaque année et à faire valider par un expert-comptable avant d'agir.</p></div></div>
       <div className="panel">
-        <div className="tbl-wrap"><table>
+        <div className="tbl-wrap"><table className="stack">
           <thead><tr><th>Sujet</th><th>Statut</th><th>Règle</th></tr></thead>
-          <tbody>{R.map(([s, c, t]) => <tr key={s}><td><b>{s}</b></td><td><span className={"chip " + c}>{LAB[c]}</span></td><td>{t}</td></tr>)}</tbody>
+          <tbody>{R.map(([s, c, t]) => <tr key={s}><td data-l=""><b>{s}</b> <span className={"chip only-m " + c}>{LAB[c]}</span></td><td className="hide-m"><span className={"chip " + c}>{LAB[c]}</span></td><td className="long" data-l="">{t}</td></tr>)}</tbody>
         </table></div>
         <p className="note-s src" style={{ marginTop: 14 }}>
           Sources : {lien("https://bofip.impots.gouv.fr", "BOFiP")} · {lien("https://boss.gouv.fr", "BOSS (cotisations, avantages, frais)")} · {lien("https://www.impots.gouv.fr/professionnel/facturation-electronique", "impots.gouv.fr, facturation électronique")} · {lien("https://www.legifrance.gouv.fr", "Légifrance")}. Cotisations du dirigeant : taux moyens estimés (42 % patronal, 22 % salarial jusqu'à 1 PASS).

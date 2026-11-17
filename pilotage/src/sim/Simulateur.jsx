@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import E from "../engine.js";
-import { eur, pct, reduceMotion } from "../lib/format.js";
+import { eur, pct, reduceMotion, store } from "../lib/format.js";
 import { Icon, Out, toast } from "../lib/ui.jsx";
 import { useData } from "../lib/data.jsx";
 import { facturesCA } from "../lib/factures.js";
@@ -22,10 +22,12 @@ function TaxChip({ l, a }) {
   return <span className="ptax">{t}{l.unite === "achat" && l.payeur === "Nexus" ? <span className="ptax-u">achat unique</span> : null}</span>;
 }
 
+// Sur téléphone la règle est repliée : on touche le nom du poste pour l'afficher.
 function PackRow({ icon, label, line, a, children }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="prow">
-      <div className="pl"><span className="pico"><Icon n={icon} /></span><div><b>{label}</b>{line ? <span className="prule">{line.regle}</span> : null}</div></div>
+    <div className={"prow" + (open ? " open" : "") + (line ? " has-rule" : "")}>
+      <button type="button" className="pl" onClick={() => setOpen(!open)} aria-expanded={open}><span className="pico"><Icon n={icon} /></span><span className="pl-t"><b>{label}</b>{line ? <span className="prule">{line.regle}</span> : null}</span></button>
       <div className="pc">{children}</div>
       <div className="pp">{line ? <><Out v={line.prix} /><TaxChip l={line} a={a} /></> : <b>—</b>}</div>
     </div>
@@ -81,7 +83,7 @@ function Card({ id, r }) {
   const p = R.p;
 
   return (
-    <section className="card" style={{ "--who": COL[id] }}>
+    <section className="card" data-who={id} style={{ "--who": COL[id] }}>
       <div className="card-head">
         <span className="av" style={{ background: COL[id] }}>{n[0]}</span>
         <div className="ch-t"><h2>{n}</h2><span className="muted"><Num p={pid("partCapital")} t="pct" sfx="% du capital" step={1} w={140} /></span></div>
@@ -232,11 +234,11 @@ function Ecarts({ r }) {
     <section className="panel">
       <div className="panel-head"><h2>{titre}</h2><span className="sub">{diffs.length ? "Les réglages qui diffèrent entre vos deux fiches" : "Vos deux fiches ont les mêmes réglages"}</span></div>
       {diffs.length ? <>
-        <div className="tbl-wrap"><table className="ecarts">
+        <div className="tbl-wrap"><table className="ecarts stack">
           <thead><tr><th>Réglage</th><th>Tom</th><th>Remi</th><th style={{ textAlign: "right" }}>Effet sur l'écart</th></tr></thead>
           <tbody>{diffs.map(({ th, poids }) => (
-            <tr key={th.t}><td><b>{th.t}</b></td><td>{th.d(T)}</td><td>{th.d(Rm)}</td>
-              <td className="m">{Math.abs(poids) < 12 ? <span className="muted">presque rien</span> : `${poids > 0 ? "+" : "−"} ${eur(Math.abs(poids) / 12)}/mois pour ${poids > 0 ? "Tom" : "Remi"}`}</td></tr>
+            <tr key={th.t}><td data-l=""><b>{th.t}</b></td><td data-l="Tom">{th.d(T)}</td><td data-l="Remi">{th.d(Rm)}</td>
+              <td className="m" data-l="Effet">{Math.abs(poids) < 12 ? <span className="muted">presque rien</span> : `${poids > 0 ? "+" : "−"} ${eur(Math.abs(poids) / 12)}/mois pour ${poids > 0 ? "Tom" : "Remi"}`}</td></tr>
           ))}</tbody>
         </table></div>
         <p className="note-s" style={{ marginTop: 10 }}>Pour vous mettre à égalité, utilisez « Copier vers Remi » ou « Copier vers Tom » en haut d'une fiche (la situation personnelle, comme le foyer, n'est pas copiée).</p>
@@ -403,16 +405,16 @@ function Detail({ r }) {
   return (
     <details className="panel">
       <summary className="sum-h"><h2>Toutes les dépenses : qui paie quoi, règles</h2></summary>
-      <div className="tbl-wrap" style={{ marginTop: 12 }}><table>
+      <div className="tbl-wrap" style={{ marginTop: 12 }}><table className="stack">
         <thead><tr><th>Dépense</th><th>Pour</th><th>Payée par</th><th style={{ textAlign: "right" }}>Prix</th><th>Imposable</th><th>Règle</th></tr></thead>
         <tbody>{r.lignes.map((l, i) => (
           <tr key={i}>
-            <td><b>{l.poste}</b></td>
-            <td><span className="who" style={l.pour === "Tom" || l.pour === "Remi" ? { color: COL[l.pour.toLowerCase()] } : undefined}>{l.pour}</span></td>
-            <td><span className="who">{l.payeur}</span></td>
-            <td className="m">{eur(l.prix)}{l.unite === "achat" ? <> <span className="muted small">achat</span></> : null}</td>
-            <td className={l.imposable ? "" : "noo"}>{l.imposable ? eur(l.imposable) : "Non"}</td>
-            <td><span className={"chip " + l.statut}>{l.statut === "ok" ? "Légal" : "Sous conditions"}</span><div className="rule">{l.regle}</div></td>
+            <td data-l=""><b>{l.poste}</b></td>
+            <td data-l="Pour"><span className="who" style={l.pour === "Tom" || l.pour === "Remi" ? { color: COL[l.pour.toLowerCase()] } : undefined}>{l.pour}</span></td>
+            <td data-l="Payée par"><span className="who">{l.payeur}</span></td>
+            <td className="m" data-l="Prix">{eur(l.prix)}{l.unite === "achat" ? <> <span className="muted small">achat</span></> : null}</td>
+            <td className={l.imposable ? "" : "noo"} data-l="Imposable">{l.imposable ? eur(l.imposable) : "Non"}</td>
+            <td className="long" data-l=""><span className={"chip " + l.statut}>{l.statut === "ok" ? "Légal" : "Sous conditions"}</span><div className="rule">{l.regle}</div></td>
           </tr>
         ))}</tbody>
       </table></div>
@@ -420,9 +422,24 @@ function Detail({ r }) {
   );
 }
 
+// Téléphone et tablette : une seule fiche à la fois, choisie dans cette barre qui reste en haut.
+function WhoBar({ r, who, setWho }) {
+  return (
+    <div className="who-bar" role="tablist" aria-label="Associé affiché">
+      {IDS.map((id) => (
+        <button key={id} type="button" role="tab" aria-selected={who === id} className={who === id ? "on" : ""} style={{ "--who": COL[id] }} onClick={() => setWho(id)}>
+          <small>{NOMS[id]}, pour vivre</small><Out v={r.associes[id].netPoche / 12} /><small>par mois</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Simulateur() {
   const { S, setS } = useSim();
   const r = useMemo(() => E.simuler(S), [S]);
+  const [who, setWho0] = useState(() => store.get("pilotage-who", "tom"));
+  const setWho = (id) => { setWho0(id); store.set("pilotage-who", id); };
   return (
     <>
       <div className="title-row">
@@ -431,7 +448,8 @@ export default function Simulateur() {
       </div>
       <div className="simv">
         <Nexus r={r} />
-        <div className="cards">{IDS.map((id) => <Card key={id} id={id} r={r} />)}</div>
+        <WhoBar r={r} who={who} setWho={setWho} />
+        <div className="cards" data-show={who}>{IDS.map((id) => <Card key={id} id={id} r={r} />)}</div>
         <Ecarts r={r} />
         <Barre r={r} />
         <Locaux r={r} />

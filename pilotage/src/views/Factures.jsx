@@ -37,14 +37,14 @@ export default function Factures() {
         <div className="panel-head"><h2>Registre</h2></div>
         {status === "loading" ? <div className="empty"><b>Chargement des factures…</b></div>
           : fs.length === 0 ? <div className="empty"><b>Aucune facture</b><span>Créez-en une ici ou depuis un client gagné du CRM.</span></div>
-          : <div className="tbl-wrap"><table>
+          : <div className="tbl-wrap"><table className="stack">
             <thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th style={{ textAlign: "right" }}>HT</th><th style={{ textAlign: "right" }}>TTC</th><th>Statut</th></tr></thead>
             <tbody>{fs.map((f) => {
               const t = totaux(f), st = STATUTS[statutDe(f)] || STATUTS.brouillon;
               return (
                 <tr key={f.id} className="inv-row" tabIndex={0} onClick={() => ouvrir(f)} onKeyDown={(e) => { if (e.key === "Enter") ouvrir(f); }}>
-                  <td><b>{f.numero || "—"}</b></td><td>{f.clientNom}</td><td>{fdate(f.date)}</td><td>{fdate(f.echeance)}</td>
-                  <td className="m">{eur2(t.ht)}</td><td className="m">{eur2(t.ttc)}</td><td><span className={"chip " + st[1]}>{st[0]}</span></td>
+                  <td data-l=""><b>{f.numero || "—"}</b> <span className={"chip only-m " + st[1]}>{st[0]}</span></td><td data-l="Client">{f.clientNom}</td><td data-l="Date">{fdate(f.date)}</td><td data-l="Échéance">{fdate(f.echeance)}</td>
+                  <td className="m" data-l="HT">{eur2(t.ht)}</td><td className="m" data-l="TTC">{eur2(t.ttc)}</td><td className="hide-m"><span className={"chip " + st[1]}>{st[0]}</span></td>
                 </tr>
               );
             })}</tbody>
