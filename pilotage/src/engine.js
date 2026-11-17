@@ -1,8 +1,6 @@
 /* Moteur fiscal du simulateur « Pilotage Nexus » : une SAS, deux associés (Tom et Remi),
  * chacun avec sa holding personnelle. Règles françaises simplifiées, chiffres 2025-2026 (voir P).
- * Utilisable dans le navigateur (window.Engine) et dans Node (module.exports). */
-(function (root) {
-  "use strict";
+ * Module ES : importé par l'appli React et utilisable dans Node (package "type": "module"). */
 
   const P = {
     PASS: 48060,            // plafond annuel de la Sécurité sociale 2026
@@ -344,6 +342,5 @@
   }
 
   const Engine = { P, IDS, NOMS, SOCIETE, ASSOCIE, normaliser, simuler, optimiser, impotRevenu, impotSociete, cotisations, indemnitesKm, trimestres, mensualite };
-  if (typeof module !== "undefined" && module.exports) module.exports = Engine;
-  else root.Engine = Engine;
-})(typeof window !== "undefined" ? window : globalThis);
+  export default Engine;
+  export { P, IDS, NOMS, SOCIETE, ASSOCIE, normaliser, simuler, optimiser, impotRevenu, impotSociete, cotisations, indemnitesKm, trimestres, mensualite };
