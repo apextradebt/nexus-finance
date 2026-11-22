@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Building2, CreditCard, Euro } from 'lucide-react'
-import { useCompany } from '../../context/CompanyContext'
-import type { EntityType, TaxRegime } from '../../types/company'
+import { useCompany } from '../../../context/CompanyContext'
+import type { EntityType, TaxRegime } from '../../../types/company'
 
 interface NewEntityModalProps {
   theme?: 'light' | 'dark'

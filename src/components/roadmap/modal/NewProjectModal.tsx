@@ -1,31 +1,31 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, CheckCircle2 } from 'lucide-react'
-import { useRoadmap } from '../../context/RoadmapContext'
-import type { TimelineColumnId } from '../../types/roadmap'
+import { X, FolderPlus } from 'lucide-react'
+import { useRoadmap } from '../../../context/RoadmapContext'
 
-interface NewTaskModalProps {
+interface NewProjectModalProps {
   theme?: 'light' | 'dark'
 }
 
-export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) => {
-  const { isNewTaskModalOpen, setIsNewTaskModalOpen, createTask, setEditingTask } = useRoadmap()
+export const NewProjectModal: React.FC<NewProjectModalProps> = ({ theme = 'light' }) => {
+  const { isNewProjectModalOpen, setIsNewProjectModalOpen, createProject } = useRoadmap()
 
-  const [title, setTitle] = useState('')
-  const [columnId, setColumnId] = useState<TimelineColumnId>('this_week')
-  const [dueDate, setDueDate] = useState('28 Nov')
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [startDate, setStartDate] = useState('22 Nov 2026')
+  const [dueDate, setDueDate] = useState('31 Déc 2026')
 
   const isDark = theme === 'dark'
 
-  if (!isNewTaskModalOpen) return null
+  if (!isNewProjectModalOpen) return null
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim()) return
-    const created = createTask(title.trim(), columnId, '', dueDate)
-    setTitle('')
-    setIsNewTaskModalOpen(false)
-    setEditingTask(created) // open detailed drawer
+    if (!name.trim()) return
+    createProject(name.trim(), description.trim(), startDate, dueDate)
+    setName('')
+    setDescription('')
+    setIsNewProjectModalOpen(false)
   }
 
   return (
@@ -41,58 +41,71 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) =
               : 'bg-white/95 border-slate-200 text-slate-800'
           }`}
         >
+          {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-            <h2 className="text-sm font-bold flex items-center gap-2">
-              <CheckCircle2 size={17} className="text-emerald-500" />
-              <span>Ajouter une tâche</span>
-            </h2>
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+                <FolderPlus size={18} />
+              </div>
+              <h2 className="text-sm font-bold">Créer un nouveau projet</h2>
+            </div>
             <button
               type="button"
-              onClick={() => setIsNewTaskModalOpen(false)}
+              onClick={() => setIsNewProjectModalOpen(false)}
               className="p-1 rounded-full text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
             >
               <X size={18} />
             </button>
           </div>
 
+          {/* Form */}
           <form onSubmit={handleSubmit} className="py-4 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                Titre de la tâche *
+                Nom du projet *
               </label>
               <input
                 type="text"
                 required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex: Rédiger cahier des charges..."
-                className={`w-full px-3.5 py-2.5 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex: Refonte Système ERP V2"
+                className={`w-full px-3.5 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                   isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                 }`}
                 autoFocus
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                Description
+              </label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={3}
+                placeholder="Objectifs stratégiques et périmètre du projet..."
+                className={`w-full p-3 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none ${
+                  isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                }`}
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                  Timeline
+                  Date de début
                 </label>
-                <select
-                  value={columnId}
-                  onChange={(e) => setColumnId(e.target.value as TimelineColumnId)}
+                <input
+                  type="text"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
                   className={`w-full px-3 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                     isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
                   }`}
-                >
-                  <option value="unplanned">À planifier</option>
-                  <option value="this_week">Cette semaine</option>
-                  <option value="next_week">Semaine prochaine</option>
-                  <option value="this_month">Ce mois-ci</option>
-                  <option value="done">Terminé</option>
-                </select>
+                />
               </div>
-
               <div>
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
                   Échéance
@@ -111,17 +124,17 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) =
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setIsNewTaskModalOpen(false)}
+                onClick={() => setIsNewProjectModalOpen(false)}
                 className="px-4 py-2 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
               >
                 Annuler
               </button>
               <button
                 type="submit"
-                disabled={!title.trim()}
+                disabled={!name.trim()}
                 className="px-5 py-2 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black disabled:opacity-40 shadow-md cursor-pointer"
               >
-                Créer et éditer
+                Créer le projet
               </button>
             </div>
           </form>

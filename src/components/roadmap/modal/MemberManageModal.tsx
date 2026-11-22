@@ -1,7 +1,8 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Users, Check } from 'lucide-react'
-import { useRoadmap } from '../../context/RoadmapContext'
+import { useRoadmap } from '../../../context/RoadmapContext'
+import type { TeamMember } from '../../../types/roadmap'
 
 interface MemberManageModalProps {
   theme?: 'light' | 'dark'
@@ -55,7 +56,7 @@ export const MemberManageModal: React.FC<MemberManageModalProps> = ({ theme = 'l
 
           {/* Members List */}
           <div className="py-4 space-y-2">
-            {teamMembers.map((member) => {
+            {teamMembers.map((member: TeamMember) => {
               const isAssigned = activeProject.teamMemberIds.includes(member.id)
               return (
                 <button

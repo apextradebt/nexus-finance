@@ -7,9 +7,9 @@ import { TaskRoadmapView } from './TaskRoadmapView'
 import { FilesView } from './FilesView'
 import { NotesView } from './NotesView'
 import { TaskDrawer } from './TaskDrawer'
-import { NewTaskModal } from './NewTaskModal'
-import { NewProjectModal } from './NewProjectModal'
-import { MemberManageModal } from './MemberManageModal'
+import { NewTaskModal } from './modal/NewTaskModal'
+import { NewProjectModal } from './modal/NewProjectModal'
+import { MemberManageModal } from './modal/MemberManageModal'
 
 interface RoadmapViewProps {
   theme?: 'light' | 'dark'

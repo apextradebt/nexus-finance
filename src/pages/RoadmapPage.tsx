@@ -5,7 +5,7 @@ import { LeftSidebarDock } from '../components/navigation/sidebar'
 import { RoadmapProvider } from '../context/RoadmapContext'
 import { RoadmapView } from '../components/roadmap'
 
-const NAV_ITEMS = ['Home', 'Graph', 'Roadmap', 'Company']
+const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
 
 interface RoadmapPageProps {
   onNavigateHome?: () => void
@@ -17,7 +17,7 @@ interface RoadmapPageProps {
  * Keeps strict spatial HUD visual architecture, background and navbars.
  */
 export const RoadmapPage: React.FC<RoadmapPageProps> = ({ onNavigateHome }) => {
-  const [activeNav, setActiveNav] = useState(2) // 2 = 'Roadmap'
+  const [activeNav, setActiveNav] = useState(1) // 1 = 'Roadmap'
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
 
   const handleNavSelect = (index: number) => {

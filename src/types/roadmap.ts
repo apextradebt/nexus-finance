@@ -5,7 +5,13 @@ export type TimelineColumnId =
   | 'this_month'
   | 'done'
 
-export type PastelColor = 'mint' | 'lavender' | 'peach' | 'amber' | 'sky'
+export type PastelColor =
+  | 'mint'
+  | 'lavender'
+  | 'peach'
+  | 'amber'
+  | 'sky'
+  | (string & {})
 
 export interface Tag {
   id: string

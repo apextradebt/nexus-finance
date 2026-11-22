@@ -9,7 +9,7 @@ import { RoadmapView } from '../components/roadmap'
 import { CompanyProvider } from '../context/CompanyContext'
 import { CompanyView } from '../components/company'
 
-const NAV_ITEMS = ['Home', 'Graph', 'Roadmap', 'Company']
+const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
 
 /**
  * SpatialHomePage — the main Spatial HUD view assembling
@@ -17,7 +17,7 @@ const NAV_ITEMS = ['Home', 'Graph', 'Roadmap', 'Company']
  * Seamlessly toggles between Home widgets, Roadmap Kanban, and Company management.
  */
 export const SpatialHomePage: React.FC = () => {
-  const [activeNav, setActiveNav] = useState(3) // Default to 3 ('Company')
+  const [activeNav, setActiveNav] = useState(0) // Default to 3 ('Company')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
 
   return (
@@ -34,7 +34,7 @@ export const SpatialHomePage: React.FC = () => {
           />
 
           {/* Main content area */}
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex flex-1 backdrop-blur-[5px] overflow-hidden">
             {/* Left sidebar centered with Profile stack & Utility controls */}
             <LeftSidebarDock
               theme={theme}
@@ -42,9 +42,9 @@ export const SpatialHomePage: React.FC = () => {
             />
 
             {/* Central Area: Selected Screen */}
-            {activeNav === 3 ? (
+            {activeNav === 2 ? (
               <CompanyView theme={theme} />
-            ) : activeNav === 2 ? (
+            ) : activeNav === 1 ? (
               <RoadmapView theme={theme} />
             ) : (
               /* Home Widgets Area (default for index 0 or other) */

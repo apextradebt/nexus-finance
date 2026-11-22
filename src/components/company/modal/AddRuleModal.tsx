@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Scale } from 'lucide-react'
-import { useCompany } from '../../context/CompanyContext'
+import { useCompany } from '../../../context/CompanyContext'
 
 interface AddRuleModalProps {
   theme?: 'light' | 'dark'

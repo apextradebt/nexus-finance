@@ -57,28 +57,33 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex flex-col flex-1 min-w-[260px] max-w-[320px] rounded-3xl p-3.5 transition-all duration-200 border ${
-        isDragOver
-          ? isDark
-            ? 'bg-slate-800/80 border-indigo-500 ring-2 ring-indigo-500/40 shadow-xl'
-            : 'bg-indigo-50/50 border-indigo-300 ring-2 ring-indigo-400/30 shadow-xl'
-          : isDark
+      className={`flex flex-col flex-1 min-w-[260px] max-w-[320px] rounded-3xl p-3.5 transition-all duration-200 border ${isDragOver
+        ? isDark
+          ? 'bg-slate-800/80 border-indigo-500 ring-2 ring-indigo-500/40 shadow-xl'
+          : 'bg-indigo-50/50 border-indigo-300 ring-2 ring-indigo-400/30 shadow-xl'
+        : isDark
           ? 'bg-slate-900/60 border-slate-700/50 backdrop-blur-md'
           : 'bg-white/80 border-slate-150 backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.03)]'
-      }`}
+        }`}
     >
       {/* Column Header */}
       <div className="flex items-center justify-between px-2 py-1.5 mb-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-[13px] font-bold text-[#111827] dark:text-white tracking-tight">
-            {title}
-          </h2>
+          {theme === 'dark' ? (
+            <h2 className="text-[13px] font-bold text-white tracking-tight">
+              {title}
+            </h2>
+          ) : (
+            <h2 className="text-[13px] font-bold text-black tracking-tight">
+              {title}
+            </h2>
+          )}
+
           <span
-            className={`flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold ${
-              isDark
-                ? 'bg-slate-800 text-slate-300'
-                : 'bg-slate-100 text-slate-600'
-            }`}
+            className={`flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold ${isDark
+              ? 'bg-slate-800 text-slate-300'
+              : 'bg-slate-100 text-slate-600'
+              }`}
           >
             {tasks.length}
           </span>
@@ -111,13 +116,12 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
 
         {tasks.length === 0 && (
           <div
-            className={`flex flex-col items-center justify-center py-8 rounded-2xl border-2 border-dashed text-xs text-center transition-colors ${
-              isDragOver
-                ? 'border-indigo-400 bg-indigo-50/20 text-indigo-500'
-                : isDark
+            className={`flex flex-col items-center justify-center py-8 rounded-2xl border-2 border-dashed text-xs text-center transition-colors ${isDragOver
+              ? 'border-indigo-400 bg-indigo-50/20 text-indigo-500'
+              : isDark
                 ? 'border-slate-800 text-slate-500'
                 : 'border-slate-200 text-slate-400'
-            }`}
+              }`}
           >
             <span>Déposer une tâche ici</span>
           </div>
@@ -128,11 +132,10 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       <button
         type="button"
         onClick={() => onQuickAddTask(id)}
-        className={`w-full mt-3 py-2 px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-          isDark
-            ? 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-            : 'text-slate-500 hover:text-[#111827] hover:bg-slate-100/80'
-        }`}
+        className={`w-full mt-3 py-2 px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${isDark
+          ? 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+          : 'text-slate-500 hover:text-[#111827] hover:bg-slate-100/80'
+          }`}
       >
         <Plus size={13} />
         <span>Ajouter une tâche</span>

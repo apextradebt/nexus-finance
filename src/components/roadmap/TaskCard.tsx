@@ -2,7 +2,7 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { AlignLeft, Calendar } from 'lucide-react'
 import type { Task, Tag, TeamMember } from '../../types/roadmap'
-import { getPastelTagStyles } from '../../utils/tagStyles'
+import { getPastelTagStyles, getTagCustomStyles } from '../../utils/tagStyles'
 
 interface TaskCardProps {
   task: Task
@@ -47,6 +47,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           {taskTags.map((tag) => (
             <span
               key={tag.id}
+              style={getTagCustomStyles(tag.color, isDark)}
               className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${getPastelTagStyles(
                 tag.color,
                 isDark

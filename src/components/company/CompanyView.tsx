@@ -9,8 +9,8 @@ import { EntityRulesWidget } from './EntityRulesWidget'
 import { CompanyFilesView } from './CompanyFilesView'
 import { GroupFlowNetworkView } from './GroupFlowNetworkView'
 import { TaxOptimizationSimulator } from './TaxOptimizationSimulator'
-import { NewEntityModal } from './NewEntityModal'
-import { AddRuleModal } from './AddRuleModal'
+import { NewEntityModal } from './modal/NewEntityModal'
+import { AddRuleModal } from './modal/AddRuleModal'
 
 interface CompanyViewProps {
   theme?: 'light' | 'dark'

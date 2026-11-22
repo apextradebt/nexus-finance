@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Trash2, Calendar, User, Tag as TagIcon, Plus, Check } from 'lucide-react'
+import { X, Trash2, Calendar, User, Tag as TagIcon, Plus, Check, Pipette } from 'lucide-react'
 import type { Task, TimelineColumnId, Tag, TeamMember, PastelColor } from '../../types/roadmap'
-import { getPastelTagStyles } from '../../utils/tagStyles'
+import { getPastelTagStyles, getTagCustomStyles } from '../../utils/tagStyles'
 
 interface TaskDrawerProps {
   task: Task | null
@@ -23,6 +23,21 @@ const PASTEL_COLORS: { id: PastelColor; name: string; hex: string }[] = [
   { id: 'amber', name: 'Ambre', hex: '#FCD34D' },
   { id: 'sky', name: 'Bleu ciel', hex: '#7DD3FC' }
 ]
+
+const isValidHex = (hex: string) => /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(hex)
+
+const getValidHex = (color: string): string => {
+  const preset = PASTEL_COLORS.find((c) => c.id === color)
+  if (preset) return preset.hex
+  if (/^#([0-9A-Fa-f]{6})$/.test(color)) return color
+  if (/^#([0-9A-Fa-f]{3})$/.test(color)) {
+    const r = color[1]
+    const g = color[2]
+    const b = color[3]
+    return `#${r}${r}${g}${g}${b}${b}`
+  }
+  return '#A5B4FC'
+}
 
 const COLUMNS: { id: TimelineColumnId; label: string }[] = [
   { id: 'unplanned', label: 'À planifier' },
@@ -55,6 +70,9 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   const [isCreatingTag, setIsCreatingTag] = useState(false)
   const [newTagName, setNewTagName] = useState('')
   const [newTagColor, setNewTagColor] = useState<PastelColor>('lavender')
+
+  const isCustomColor = !PASTEL_COLORS.some((c) => c.id === newTagColor)
+  const currentHex = getValidHex(newTagColor)
 
   const isDark = theme === 'dark'
 
@@ -100,9 +118,16 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   const handleCreateNewTag = (e: React.FormEvent) => {
     e.preventDefault()
     if (!newTagName.trim()) return
-    const created = onCreateTag(newTagName.trim(), newTagColor)
+
+    let resolvedColor = newTagColor
+    if (resolvedColor.startsWith('#') && !isValidHex(resolvedColor)) {
+      resolvedColor = 'lavender'
+    }
+
+    const created = onCreateTag(newTagName.trim(), resolvedColor)
     setSelectedTagIds((prev) => [...prev, created.id])
     setNewTagName('')
+    setNewTagColor('lavender')
     setIsCreatingTag(false)
   }
 
@@ -257,11 +282,13 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
               <div className="flex flex-wrap gap-2">
                 {availableTags.map((tag) => {
                   const isSelected = selectedTagIds.includes(tag.id)
+                  const customStyles = getTagCustomStyles(tag.color, isDark)
                   return (
                     <button
                       key={tag.id}
                       type="button"
                       onClick={() => toggleTag(tag.id)}
+                      style={customStyles}
                       className={`px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer flex items-center gap-1.5 ${getPastelTagStyles(
                         tag.color,
                         isDark
@@ -286,9 +313,21 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                     isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
                   }`}
                 >
-                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Créer un nouveau tag pastel
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Créer un nouveau tag pastel
+                    </span>
+                    {/* Live Preview */}
+                    <span
+                      style={getTagCustomStyles(newTagColor, isDark)}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-all ${
+                        !newTagColor.startsWith('#') ? getPastelTagStyles(newTagColor, isDark) : ''
+                      }`}
+                    >
+                      {newTagName.trim() || 'Aperçu'}
+                    </span>
                   </div>
+
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
@@ -309,24 +348,96 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                     </button>
                   </div>
 
-                  {/* Pastel color picker */}
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[11px] text-slate-400">Couleur :</span>
-                    <div className="flex items-center gap-1.5">
-                      {PASTEL_COLORS.map((color) => (
-                        <button
-                          key={color.id}
-                          type="button"
-                          onClick={() => setNewTagColor(color.id)}
-                          style={{ backgroundColor: color.hex }}
-                          title={color.name}
-                          className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${
-                            newTagColor === color.id
-                              ? 'scale-125 ring-2 ring-[#111827] dark:ring-white'
-                              : 'opacity-70 hover:opacity-100'
-                          }`}
-                        />
-                      ))}
+                  {/* Color picker & presets */}
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-slate-400">Couleur :</span>
+                      {isCustomColor && (
+                        <span className="text-[10px] font-mono font-medium text-slate-500 dark:text-slate-400 uppercase">
+                          {currentHex}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {/* Pastel Presets */}
+                      <div className="flex items-center gap-1.5">
+                        {PASTEL_COLORS.map((color) => {
+                          const isSelected = newTagColor === color.id
+                          return (
+                            <button
+                              key={color.id}
+                              type="button"
+                              onClick={() => setNewTagColor(color.id)}
+                              style={{ backgroundColor: color.hex }}
+                              title={color.name}
+                              className={`w-6 h-6 rounded-full transition-all cursor-pointer relative flex items-center justify-center ${
+                                isSelected
+                                  ? 'scale-110 ring-2 ring-indigo-500 dark:ring-white ring-offset-2 dark:ring-offset-slate-900 shadow-xs'
+                                  : 'opacity-70 hover:opacity-100 hover:scale-105'
+                              }`}
+                            >
+                              {isSelected && <Check size={11} className="text-slate-800" />}
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      {/* Separator */}
+                      <div className="h-5 w-px bg-slate-300 dark:bg-slate-700" />
+
+                      {/* Custom Color Picker Input */}
+                      <div className="flex items-center gap-2">
+                        <div className="relative group flex items-center">
+                          <input
+                            type="color"
+                            id="tag-custom-color-picker"
+                            value={currentHex}
+                            onChange={(e) => setNewTagColor(e.target.value)}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                            title="Ouvrir le sélecteur de couleur"
+                          />
+                          <div
+                            style={{
+                              backgroundColor: isCustomColor ? currentHex : undefined,
+                              background: !isCustomColor
+                                ? 'conic-gradient(from 180deg at 50% 50%, #f43f5e, #f59e0b, #10b981, #06b6d4, #6366f1, #d946ef, #f43f5e)'
+                                : undefined
+                            }}
+                            className={`w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs ${
+                              isCustomColor
+                                ? 'scale-110 ring-2 ring-indigo-500 dark:ring-white ring-offset-2 dark:ring-offset-slate-900'
+                                : 'opacity-80 group-hover:opacity-100 group-hover:scale-105'
+                            }`}
+                            title="Choisir une couleur personnalisée"
+                          >
+                            <Pipette
+                              size={12}
+                              className="text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Hex text input */}
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={isCustomColor ? newTagColor : ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setNewTagColor(val.startsWith('#') || val === '' ? val : '#' + val)
+                            }}
+                            placeholder={currentHex}
+                            maxLength={7}
+                            className={`w-20 px-2 py-1 text-[11px] font-mono rounded-lg border focus:outline-none focus:ring-1 focus:ring-indigo-500 uppercase ${
+                              isDark
+                                ? 'bg-slate-900 border-slate-700 text-slate-200 placeholder:text-slate-600'
+                                : 'bg-white border-slate-300 text-slate-800 placeholder:text-slate-400'
+                            }`}
+                            title="Code hexadécimal (#RRGGBB)"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </form>

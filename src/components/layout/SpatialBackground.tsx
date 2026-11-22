@@ -39,17 +39,13 @@ export const SpatialBackground: React.FC<SpatialBackgroundProps> = ({ theme = 'l
           {/* Dark ambient depth overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/40" />
 
-          {/* Sci-fi cyan & purple ambient light spots */}
-          <div className="absolute top-[15%] left-[25%] w-[450px] h-[450px] rounded-full bg-cyan-500/10 blur-[130px] pointer-events-none" />
-          <div className="absolute bottom-[20%] right-[20%] w-[500px] h-[500px] rounded-full bg-indigo-500/12 blur-[140px] pointer-events-none" />
-
           {/* Subtle horizontal scanning line */}
           <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(56,189,248,0.03)_50%,transparent_100%)] opacity-40 pointer-events-none" />
         </>
       ) : (
         <>
           {/* Luminous warm-white atmospheric overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-white/80 via-transparent to-white/70" />
+          <div className="absolute inset-0 bg-gradient-to-t from-white/20 via-transparent to-white/40" />
 
 
         </>
