@@ -514,7 +514,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         onConnect={openEdgeModalForConnection}
         onEdgeClick={openEdgeModalForEdit}
         connectionMode={ConnectionMode.Loose}
-        colorMode={isDark ? 'dark' : 'light'}
+        forceColorMode={isDark ? 'dark' : 'light'}
         fitView
         fitViewOptions={{ padding: 0.2 }}
         minZoom={0.3}

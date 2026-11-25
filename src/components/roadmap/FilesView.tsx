@@ -11,7 +11,7 @@ import {
   Trash2,
   Download,
   Eye,
-  Loader2
+  Loader2,
 } from 'lucide-react'
 import { useRoadmap } from '../../context/RoadmapContext'
 import type { ProjectFile } from '../../types/roadmap'
@@ -21,10 +21,18 @@ interface FilesViewProps {
 }
 
 export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
-  const { activeProjectFiles, uploadFile, deleteFile } = useRoadmap()
+  const {
+    activeProjectFiles,
+    isLoadingFiles,
+    uploadFiles,
+    downloadFile,
+    deleteFile,
+  } = useRoadmap()
   const [searchQuery, setSearchQuery] = useState('')
   const [isDragOverSurface, setIsDragOverSurface] = useState(false)
-  const [uploadingFiles, setUploadingFiles] = useState<{ name: string; progress: number }[]>([])
+  const [uploadingBatch, setUploadingBatch] = useState<
+    { id: string; label: string; progress: number }[]
+  >([])
   const [previewFile, setPreviewFile] = useState<ProjectFile | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -84,20 +92,25 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
 
   const processFiles = async (fileList: FileList | File[]) => {
     const filesArray = Array.from(fileList)
-    for (const file of filesArray) {
-      setUploadingFiles((prev) => [...prev, { name: file.name, progress: 30 }])
+    if (filesArray.length === 0) return
 
-      // Simulate step upload progress
-      setTimeout(() => {
-        setUploadingFiles((prev) =>
-          prev.map((item) => (item.name === file.name ? { ...item, progress: 80 } : item))
+    const batchId = `upload-${Date.now()}`
+    const label =
+      filesArray.length === 1
+        ? filesArray[0].name
+        : `${filesArray.length} fichiers (${filesArray[0].name}...)`
+
+    setUploadingBatch((prev) => [...prev, { id: batchId, label, progress: 5 }])
+
+    await uploadFiles(filesArray, (percent) => {
+      setUploadingBatch((prev) =>
+        prev.map((item) =>
+          item.id === batchId ? { ...item, progress: percent } : item
         )
-      }, 300)
+      )
+    })
 
-      await uploadFile(file)
-
-      setUploadingFiles((prev) => prev.filter((item) => item.name !== file.name))
-    }
+    setUploadingBatch((prev) => prev.filter((item) => item.id !== batchId))
   }
 
   const handleDrop = async (e: React.DragEvent) => {
@@ -123,7 +136,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
     <div
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+      onDrop={(e) => void handleDrop(e)}
       className={`relative flex-1 rounded-3xl p-6 transition-all duration-300 backdrop-blur-md flex flex-col border ${
         isDragOverSurface
           ? isDark
@@ -139,7 +152,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
         type="file"
         multiple
         className="hidden"
-        onChange={handleFileSelect}
+        onChange={(e) => void handleFileSelect(e)}
       />
 
       {/* Surface Drag Overlay Message */}
@@ -152,11 +165,16 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
             className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-indigo-600/10 backdrop-blur-xs rounded-3xl pointer-events-none"
           >
             <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 shadow-2xl flex flex-col items-center gap-3 text-center border border-indigo-200 dark:border-indigo-800">
-              <UploadCloud size={44} className="text-indigo-600 dark:text-indigo-400 animate-bounce" />
+              <UploadCloud
+                size={44}
+                className="text-indigo-600 dark:text-indigo-400 animate-bounce"
+              />
               <p className="text-sm font-bold text-slate-800 dark:text-white">
                 Déposez vos fichiers ici pour les importer directement dans le projet
               </p>
-              <p className="text-xs text-slate-400">PDF, Excel, Images, Spécifications techniques...</p>
+              <p className="text-xs text-slate-400">
+                PDF, Excel, Images, Spécifications techniques...
+              </p>
             </div>
           </motion.div>
         )}
@@ -192,18 +210,22 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
       </div>
 
       {/* Uploading progress feedback */}
-      {uploadingFiles.length > 0 && (
+      {uploadingBatch.length > 0 && (
         <div className="mb-4 space-y-2">
-          {uploadingFiles.map((up, i) => (
+          {uploadingBatch.map((up) => (
             <div
-              key={i}
+              key={up.id}
               className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${
-                isDark ? 'bg-slate-800/80 border-slate-700' : 'bg-indigo-50/80 border-indigo-100'
+                isDark
+                  ? 'bg-slate-800/80 border-slate-700'
+                  : 'bg-indigo-50/80 border-indigo-100'
               }`}
             >
               <div className="flex items-center gap-2 truncate">
                 <Loader2 size={14} className="animate-spin text-indigo-500" />
-                <span className="font-medium text-slate-700 dark:text-slate-200 truncate">{up.name}</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200 truncate">
+                  {up.label}
+                </span>
               </div>
               <span className="text-indigo-600 dark:text-indigo-400 font-semibold text-[11px]">
                 {up.progress}%
@@ -215,7 +237,14 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
 
       {/* Files Table / List */}
       <div className="flex-1 overflow-y-auto max-h-[calc(100vh-360px)] pr-1 custom-scrollbar">
-        {filteredFiles.length > 0 ? (
+        {isLoadingFiles && activeProjectFiles.length === 0 ? (
+          <div className="h-64 flex flex-col items-center justify-center text-center p-6">
+            <Loader2 size={28} className="animate-spin text-indigo-500 mb-2" />
+            <p className="text-xs font-medium text-slate-400">
+              Chargement des fichiers Nextcloud WebDAV...
+            </p>
+          </div>
+        ) : filteredFiles.length > 0 ? (
           <div className="space-y-2">
             {filteredFiles.map((file) => (
               <motion.div
@@ -250,7 +279,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
                     <img
                       src={file.uploadedBy.avatar}
                       alt={file.uploadedBy.name}
-                      title={`Importé par ${file.uploadedBy.name}`}
+                      title={`Stockage : ${file.uploadedBy.name}`}
                       className="w-6 h-6 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700"
                     />
                     <span className="text-[11px] text-slate-400 hidden md:inline">
@@ -270,7 +299,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => alert(`Téléchargement de : ${file.name}`)}
+                      onClick={() => void downloadFile(file.name)}
                       title="Télécharger"
                       className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                     >
@@ -278,7 +307,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => deleteFile(file.id)}
+                      onClick={() => void deleteFile(file.name)}
                       title="Supprimer"
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
                     >
@@ -292,7 +321,10 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
         ) : (
           /* Empty state */
           <div className="h-64 flex flex-col items-center justify-center text-center p-6 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
-            <UploadCloud size={40} className="text-slate-300 dark:text-slate-600 mb-2" />
+            <UploadCloud
+              size={40}
+              className="text-slate-300 dark:text-slate-600 mb-2"
+            />
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
               Aucun fichier dans ce projet
             </p>
@@ -308,7 +340,9 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div
             className={`w-full max-w-lg rounded-3xl p-6 shadow-2xl border ${
-              isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-800'
+              isDark
+                ? 'bg-slate-900 border-slate-700 text-white'
+                : 'bg-white border-slate-200 text-slate-800'
             }`}
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -316,7 +350,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
               <button
                 type="button"
                 onClick={() => setPreviewFile(null)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
               >
                 ✕
               </button>
@@ -325,7 +359,8 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
               {getFileIcon(previewFile.type)}
               <p className="text-sm font-semibold mt-3">{previewFile.name}</p>
               <p className="text-xs text-slate-400 mt-1">
-                Taille : {formatFileSize(previewFile.size)} • Extension : .{previewFile.extension.toUpperCase()}
+                Taille : {formatFileSize(previewFile.size)} • Extension : .
+                {(previewFile.extension || 'bin').toUpperCase()}
               </p>
               <div className="mt-4 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-slate-500 max-w-sm">
                 Aperçu sécurisé via le stockage cloud du projet. Intégration WebDAV Nextcloud active.
@@ -342,7 +377,7 @@ export const FilesView: React.FC<FilesViewProps> = ({ theme = 'light' }) => {
               <button
                 type="button"
                 onClick={() => {
-                  alert(`Téléchargement de : ${previewFile.name}`)
+                  void downloadFile(previewFile.name)
                   setPreviewFile(null)
                 }}
                 className="px-5 py-2 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black cursor-pointer"

@@ -34,7 +34,7 @@ export const SpatialHomePage: React.FC = () => {
           />
 
           {/* Main content area */}
-          <div className="flex flex-1 backdrop-blur-[5px] overflow-hidden">
+          <div className="flex flex-1 overflow-hidden">
             {/* Left sidebar centered with Profile stack & Utility controls */}
             <LeftSidebarDock
               theme={theme}

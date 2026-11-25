@@ -8,24 +8,33 @@ interface NewTaskModalProps {
   theme?: 'light' | 'dark'
 }
 
-export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) => {
-  const { isNewTaskModalOpen, setIsNewTaskModalOpen, createTask, setEditingTask } = useRoadmap()
+export const NewTaskModal: React.FC<NewTaskModalProps> = ({
+  theme = 'light',
+}) => {
+  const { isNewTaskModalOpen, setIsNewTaskModalOpen, createTask, setEditingTask } =
+    useRoadmap()
 
   const [title, setTitle] = useState('')
   const [columnId, setColumnId] = useState<TimelineColumnId>('this_week')
-  const [dueDate, setDueDate] = useState('28 Nov')
+  const [dueDate, setDueDate] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const isDark = theme === 'dark'
 
   if (!isNewTaskModalOpen) return null
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim()) return
-    const created = createTask(title.trim(), columnId, '', dueDate)
-    setTitle('')
-    setIsNewTaskModalOpen(false)
-    setEditingTask(created) // open detailed drawer
+    if (!title.trim() || isSubmitting) return
+    setIsSubmitting(true)
+    const created = await createTask(title.trim(), columnId, '', dueDate)
+    setIsSubmitting(false)
+    if (created) {
+      setTitle('')
+      setDueDate('')
+      setIsNewTaskModalOpen(false)
+      setEditingTask(created) // open detailed drawer
+    }
   }
 
   return (
@@ -55,7 +64,7 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) =
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="py-4 space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="py-4 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
                 Titre de la tâche *
@@ -67,7 +76,9 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) =
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ex: Rédiger cahier des charges..."
                 className={`w-full px-3.5 py-2.5 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                  isDark
+                    ? 'bg-slate-800 border-slate-700 text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-900'
                 }`}
                 autoFocus
               />
@@ -80,9 +91,13 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) =
                 </label>
                 <select
                   value={columnId}
-                  onChange={(e) => setColumnId(e.target.value as TimelineColumnId)}
+                  onChange={(e) =>
+                    setColumnId(e.target.value as TimelineColumnId)
+                  }
                   className={`w-full px-3 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                    isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                    isDark
+                      ? 'bg-slate-800 border-slate-700 text-white'
+                      : 'bg-slate-50 border-slate-200 text-slate-900'
                   }`}
                 >
                   <option value="unplanned">À planifier</option>
@@ -98,11 +113,13 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) =
                   Échéance
                 </label>
                 <input
-                  type="text"
+                  type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                   className={`w-full px-3 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                    isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
+                    isDark
+                      ? 'bg-slate-800 border-slate-700 text-white'
+                      : 'bg-slate-50 border-slate-200 text-slate-900'
                   }`}
                 />
               </div>
@@ -118,10 +135,10 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({ theme = 'light' }) =
               </button>
               <button
                 type="submit"
-                disabled={!title.trim()}
+                disabled={!title.trim() || isSubmitting}
                 className="px-5 py-2 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black disabled:opacity-40 shadow-md cursor-pointer"
               >
-                Créer et éditer
+                {isSubmitting ? 'Création...' : 'Créer et éditer'}
               </button>
             </div>
           </form>

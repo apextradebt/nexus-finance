@@ -1,23 +1,35 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, ChevronDown, Check, FolderKanban, Upload, FilePlus } from 'lucide-react'
+import {
+  Plus,
+  ChevronDown,
+  Check,
+  FolderKanban,
+  Upload,
+  FilePlus,
+  Trash2,
+} from 'lucide-react'
 import { useRoadmap } from '../../context/RoadmapContext'
 
 interface ProjectControlBarProps {
   theme?: 'light' | 'dark'
 }
 
-export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({ theme = 'light' }) => {
+export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
+  theme = 'light',
+}) => {
   const {
     activeTab,
     setActiveTab,
     projects,
     activeProject,
     setActiveProjectId,
+    deleteProject,
     setIsNewProjectModalOpen,
     setIsNewTaskModalOpen,
-    uploadFile,
-    createNote
+    uploadFiles,
+    createNote,
+    isLoadingProjects,
   } = useRoadmap()
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
@@ -38,18 +50,25 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({ theme = 'l
 
   // Handle contextual + action
   const handleContextAction = () => {
+    if (!activeProject) {
+      setIsNewProjectModalOpen(true)
+      return
+    }
     if (activeTab === 'roadmap') {
       setIsNewTaskModalOpen(true)
     } else if (activeTab === 'files') {
       fileInputRef.current?.click()
     } else if (activeTab === 'notes') {
-      createNote('Nouvelle Note de Projet', 'Rédigez vos notes ici en Markdown...')
+      void createNote(
+        'Nouvelle Note de Projet',
+        'Rédigez vos notes ici en Markdown...'
+      )
     }
   }
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      uploadFile(e.target.files[0])
+    if (e.target.files && e.target.files.length > 0) {
+      void uploadFiles(e.target.files)
       e.target.value = ''
     }
   }
@@ -121,8 +140,20 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({ theme = 'l
                 : 'bg-white/95 border border-slate-200/70 text-[#1E293B] hover:bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)]'
             }`}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="max-w-[200px] truncate">{activeProject.name}</span>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                isLoadingProjects
+                  ? 'bg-amber-400 animate-pulse'
+                  : activeProject
+                  ? 'bg-emerald-400 animate-pulse'
+                  : 'bg-slate-400'
+              }`}
+            />
+            <span className="max-w-[200px] truncate">
+              {isLoadingProjects && !activeProject
+                ? 'Chargement...'
+                : activeProject?.name ?? 'Aucun projet'}
+            </span>
             <ChevronDown
               size={14}
               className={`transition-transform duration-200 text-slate-400 ${
@@ -146,38 +177,65 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({ theme = 'l
                 }`}
               >
                 <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Projets Actifs
+                  Projets Actifs ({projects.length})
                 </div>
 
-                <div className="space-y-1">
-                  {projects.map((proj) => {
-                    const isCurrent = proj.id === activeProject.id
-                    return (
-                      <button
-                        key={proj.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveProjectId(proj.id)
-                          setIsDropdownOpen(false)
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] text-left transition-colors cursor-pointer ${
-                          isCurrent
-                            ? isDark
-                              ? 'bg-slate-800 text-white font-medium'
-                              : 'bg-slate-100 text-[#111827] font-semibold'
-                            : isDark
-                            ? 'text-slate-300 hover:bg-slate-800/60'
-                            : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span className="truncate pr-2">{proj.name}</span>
-                        {isCurrent && <Check size={14} className="text-emerald-500 flex-shrink-0" />}
-                      </button>
-                    )
-                  })}
+                <div className="space-y-1 max-h-60 overflow-y-auto custom-scrollbar">
+                  {projects.length === 0 ? (
+                    <p className="px-3 py-2 text-xs text-slate-400 italic">
+                      Aucun projet sur Nextcloud
+                    </p>
+                  ) : (
+                    projects.map((proj) => {
+                      const isCurrent = proj.id === activeProject?.id
+                      return (
+                        <div
+                          key={proj.id}
+                          className={`group flex items-center justify-between rounded-xl transition-colors ${
+                            isCurrent
+                              ? isDark
+                                ? 'bg-slate-800 text-white font-medium'
+                                : 'bg-slate-100 text-[#111827] font-semibold'
+                              : isDark
+                              ? 'text-slate-300 hover:bg-slate-800/60'
+                              : 'text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveProjectId(proj.id)
+                              setIsDropdownOpen(false)
+                            }}
+                            className="flex-1 flex items-center justify-between px-3 py-2 text-[13px] text-left cursor-pointer min-w-0"
+                          >
+                            <span className="truncate pr-2">{proj.name}</span>
+                            {isCurrent && (
+                              <Check size={14} className="text-emerald-500 flex-shrink-0" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            title="Supprimer ce projet"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              void deleteProject(proj.id)
+                            }}
+                            className="opacity-0 group-hover:opacity-100 p-1.5 mr-1 rounded-lg text-slate-400 hover:text-rose-500 transition-opacity cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      )
+                    })
+                  )}
                 </div>
 
-                <div className={`mt-2 pt-2 border-t ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                <div
+                  className={`mt-2 pt-2 border-t ${
+                    isDark ? 'border-slate-800' : 'border-slate-100'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -202,7 +260,9 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({ theme = 'l
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.94 }}
           title={
-            activeTab === 'roadmap'
+            !activeProject
+              ? 'Nouveau projet'
+              : activeTab === 'roadmap'
               ? 'Ajouter une tâche'
               : activeTab === 'files'
               ? 'Importer un fichier'

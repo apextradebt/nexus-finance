@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
 import type {
   UserRole,
   CompanyEntity,
@@ -108,17 +108,36 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const hasAccess = userRole === 'ADMIN' || userRole === 'GERANT'
 
-  const activeEntity = entities.find((e) => e.id === activeEntityId) || entities[0]
-  const activeEntityTransactions = transactions.filter((t) => t.entityId === activeEntity.id)
-  const activeEntityRules = rules.filter((r) => r.entityId === activeEntity.id)
-  const activeEntityDocuments = documents.filter((d) => d.entityId === activeEntity.id)
-  const cashflowPoints = CASHFLOW_HISTORY[cashflowTimeframe] || CASHFLOW_HISTORY['3M']
+  const activeEntity = useMemo(
+    () => entities.find((e) => e.id === activeEntityId) || entities[0],
+    [entities, activeEntityId]
+  )
 
-  const setActiveEntityId = (id: string) => {
+  const activeEntityTransactions = useMemo(
+    () => transactions.filter((t) => t.entityId === activeEntity.id),
+    [transactions, activeEntity.id]
+  )
+
+  const activeEntityRules = useMemo(
+    () => rules.filter((r) => r.entityId === activeEntity.id),
+    [rules, activeEntity.id]
+  )
+
+  const activeEntityDocuments = useMemo(
+    () => documents.filter((d) => d.entityId === activeEntity.id),
+    [documents, activeEntity.id]
+  )
+
+  const cashflowPoints = useMemo(
+    () => CASHFLOW_HISTORY[cashflowTimeframe] || CASHFLOW_HISTORY['3M'],
+    [cashflowTimeframe]
+  )
+
+  const setActiveEntityId = useCallback((id: string) => {
     setActiveEntityIdState(id)
-  }
+  }, [])
 
-  const createEntity = (
+  const createEntity = useCallback((
     name: string,
     type: EntityType,
     manager: string,
@@ -141,9 +160,9 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setEntities((prev) => [...prev, newEnt])
     setActiveEntityIdState(newEnt.id)
     return newEnt
-  }
+  }, [])
 
-  const addRule = (
+  const addRule = useCallback((
     title: string,
     category: 'legal' | 'custom',
     type: string,
@@ -162,62 +181,86 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     setRules((prev) => [newRule, ...prev])
     return newRule
-  }
+  }, [activeEntity.id])
 
-  const toggleRule = (ruleId: string) => {
+  const toggleRule = useCallback((ruleId: string) => {
     setRules((prev) =>
       prev.map((r) => (r.id === ruleId ? { ...r, active: !r.active } : r))
     )
-  }
+  }, [])
 
-  const deleteRule = (ruleId: string) => {
+  const deleteRule = useCallback((ruleId: string) => {
     setRules((prev) => prev.filter((r) => r.id !== ruleId))
-  }
+  }, [])
 
-  const uploadDocument = async (file: File): Promise<CompanyDocument> => {
+  const uploadDocument = useCallback(async (file: File): Promise<CompanyDocument> => {
     const newDoc = await CompanyService.uploadEntityFile(activeEntity.id, file)
     setDocuments((prev) => [newDoc, ...prev])
     return newDoc
-  }
+  }, [activeEntity.id])
 
-  const deleteDocument = (docId: string) => {
+  const deleteDocument = useCallback((docId: string) => {
     setDocuments((prev) => prev.filter((d) => d.id !== docId))
-  }
+  }, [])
+
+  const contextValue = useMemo<CompanyContextType>(() => ({
+    userRole,
+    setUserRole,
+    hasAccess,
+    activeTab,
+    setActiveTab,
+    entities,
+    activeEntity,
+    setActiveEntityId,
+    createEntity,
+    transactions,
+    activeEntityTransactions,
+    rules,
+    activeEntityRules,
+    addRule,
+    toggleRule,
+    deleteRule,
+    documents,
+    activeEntityDocuments,
+    uploadDocument,
+    deleteDocument,
+    cashflowTimeframe,
+    setCashflowTimeframe,
+    cashflowPoints,
+    simulationAmount,
+    setSimulationAmount,
+    isNewEntityModalOpen,
+    setIsNewEntityModalOpen,
+    isNewRuleModalOpen,
+    setIsNewRuleModalOpen
+  }), [
+    userRole,
+    hasAccess,
+    activeTab,
+    entities,
+    activeEntity,
+    setActiveEntityId,
+    createEntity,
+    transactions,
+    activeEntityTransactions,
+    rules,
+    activeEntityRules,
+    addRule,
+    toggleRule,
+    deleteRule,
+    documents,
+    activeEntityDocuments,
+    uploadDocument,
+    deleteDocument,
+    cashflowTimeframe,
+    cashflowPoints,
+    simulationAmount,
+    isNewEntityModalOpen,
+    isNewRuleModalOpen
+  ])
 
   return (
-    <CompanyContext.Provider
-      value={{
-        userRole,
-        setUserRole,
-        hasAccess,
-        activeTab,
-        setActiveTab,
-        entities,
-        activeEntity,
-        setActiveEntityId,
-        createEntity,
-        transactions,
-        activeEntityTransactions,
-        rules,
-        activeEntityRules,
-        addRule,
-        toggleRule,
-        deleteRule,
-        documents,
-        activeEntityDocuments,
-        uploadDocument,
-        deleteDocument,
-        cashflowTimeframe,
-        setCashflowTimeframe,
-        cashflowPoints,
-        simulationAmount,
-        setSimulationAmount,
-        isNewEntityModalOpen,
-        setIsNewEntityModalOpen,
-        isNewRuleModalOpen,
-        setIsNewRuleModalOpen
-      }}
-    >
+    <CompanyContext.Provider value={contextValue}>
       {children}
     </CompanyContext.Provider>
   )
