@@ -9,6 +9,7 @@ import {
   Matches,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateTaskDto {
@@ -93,6 +94,7 @@ export class UpdateTaskDto {
     nullable: true,
   })
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsISO8601()
   duedate?: string | null;
 

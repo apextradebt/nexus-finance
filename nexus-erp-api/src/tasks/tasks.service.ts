@@ -118,45 +118,59 @@ export class TasksService {
     dto: UpdateTaskDto,
   ): Promise<TaskDto> {
     // Récupère toujours l'état actuel depuis GET /boards/{boardId}/stacks
-    const currentCard = await this.findCardInBoard(projectId, taskId);
-    const currentStackId = currentCard.stackId;
-    const targetStackId = dto.stackId ?? currentStackId;
+    const existingCard = await this.findCardInBoard(projectId, taskId);
+    const currentStackId = existingCard.stackId;
 
-    const mergedTitle =
-      dto.title !== undefined && dto.title.trim()
-        ? dto.title.trim()
-        : currentCard.title;
-    const mergedDescription =
-      dto.description !== undefined
-        ? dto.description
-        : (currentCard.description ?? '');
-    const mergedDuedate =
-      dto.duedate !== undefined ? dto.duedate : (currentCard.duedate ?? null);
-    const mergedOrder =
-      dto.order !== undefined ? dto.order : (currentCard.order ?? 0);
+    const owner =
+      typeof existingCard.owner === 'string'
+        ? existingCard.owner
+        : (existingCard.owner?.uid ?? this.nextcloud.getUsername());
+
+    const mergedOrder = dto.order ?? existingCard.order;
 
     const updatedCard = await this.nextcloud.deckPut<DeckCard>(
       `/boards/${projectId}/stacks/${currentStackId}/cards/${taskId}`,
       {
-        title: mergedTitle,
-        description: mergedDescription,
+        title:
+          dto.title !== undefined && dto.title.trim()
+            ? dto.title.trim()
+            : existingCard.title,
+        description: dto.description ?? existingCard.description ?? '',
         type: 'plain',
+        owner,
         order: mergedOrder,
-        duedate: mergedDuedate,
-        stackId: targetStackId,
+        duedate:
+          dto.duedate !== undefined
+            ? dto.duedate
+            : (existingCard.duedate ?? null),
       },
     );
+
+    let effectiveStackId = currentStackId;
+    if (dto.stackId !== undefined && dto.stackId !== currentStackId) {
+      await this.nextcloud.deckPut(
+        `/boards/${projectId}/stacks/${currentStackId}/cards/${taskId}/reorder`,
+        {
+          order: mergedOrder,
+          stackId: dto.stackId,
+        },
+      );
+      effectiveStackId = dto.stackId;
+    }
 
     if (dto.assignedUsers !== undefined) {
       await this.syncCardAssignees(
         projectId,
-        targetStackId,
+        effectiveStackId,
         taskId,
-        currentCard,
+        existingCard,
         dto.assignedUsers,
       );
+    }
+
+    if (dto.assignedUsers !== undefined || effectiveStackId !== currentStackId) {
       const refreshed = await this.nextcloud.deckGet<DeckCard>(
-        `/boards/${projectId}/stacks/${targetStackId}/cards/${taskId}`,
+        `/boards/${projectId}/stacks/${effectiveStackId}/cards/${taskId}`,
       );
       return this.toTaskDto(projectId, refreshed);
     }

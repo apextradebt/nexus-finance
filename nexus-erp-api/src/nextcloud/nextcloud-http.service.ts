@@ -61,6 +61,10 @@ export class NextcloudHttpService {
     return this.user;
   }
 
+  getUsername(): string {
+    return this.user;
+  }
+
   private buildHeaders(
     extraHeaders?: Record<string, string>,
   ): Record<string, string> {
@@ -343,15 +347,26 @@ export class NextcloudHttpService {
       return error;
     }
 
-    const axiosError = error as AxiosError<{ message?: string }>;
+    const axiosError = error as AxiosError<unknown>;
     const status = axiosError?.response?.status;
     const responseData = axiosError?.response?.data;
+
+    let serializedData = '';
+    if (responseData !== undefined && responseData !== null) {
+      try {
+        serializedData =
+          typeof responseData === 'string'
+            ? responseData
+            : JSON.stringify(responseData);
+      } catch {
+        serializedData = String(responseData);
+      }
+    }
+
     const detail =
-      typeof responseData === 'object' && responseData?.message
-        ? responseData.message
-        : typeof responseData === 'string'
-          ? responseData
-          : axiosError?.message ?? 'Erreur inconnue';
+      serializedData && serializedData !== '""'
+        ? serializedData
+        : axiosError?.message ?? 'Erreur inconnue';
 
     this.logger.error(
       `[${context}] Erreur Nextcloud (${status ?? axiosError?.code ?? 'NETWORK'}): ${detail}`,

@@ -12,6 +12,7 @@ describe('TasksService', () => {
       deckPut: jest.fn(),
       deckDelete: jest.fn(),
       ensureBoardAclMember: jest.fn().mockResolvedValue(undefined),
+      getUsername: jest.fn().mockReturnValue('nextcloud'),
     };
     service = new TasksService(nextcloudMock as NextcloudHttpService);
   });
@@ -71,6 +72,7 @@ describe('TasksService', () => {
               type: 'plain',
               order: 2,
               duedate: null,
+              owner: { uid: 'nextcloud', displayname: 'Admin', primaryKey: 'nextcloud' },
               labels: [],
               assignedUsers: [],
               createdAt: 1000,
@@ -104,6 +106,7 @@ describe('TasksService', () => {
 
     const updated = await service.updateTask(1, 55, {
       description: 'Nouvelle desc',
+      duedate: null,
       assignedUsers: ['marc'],
     });
 
@@ -113,9 +116,9 @@ describe('TasksService', () => {
         title: 'Titre initial',
         description: 'Nouvelle desc',
         type: 'plain',
+        owner: 'nextcloud',
         order: 2,
         duedate: null,
-        stackId: 10,
       },
     );
     expect(nextcloudMock.ensureBoardAclMember).toHaveBeenCalledWith(1, 'marc');
