@@ -30,6 +30,7 @@ export class NextcloudHttpService {
   private readonly user: string;
   private readonly appPassword: string;
   private readonly rootFolder: string;
+  private readonly companiesFolder: string;
   private readonly authHeader: string;
 
   constructor(
@@ -46,6 +47,19 @@ export class NextcloudHttpService {
       this.configService.get<string>('NEXTCLOUD_ROOT_FOLDER') ??
       '/NEXUS-ERP/Projects',
     );
+    const explicitCompaniesFolder = this.configService.get<string>(
+      'NEXTCLOUD_COMPANIES_FOLDER',
+    );
+    if (explicitCompaniesFolder) {
+      this.companiesFolder = normalizeFolderPath(explicitCompaniesFolder);
+    } else if (/\/projects$/i.test(this.rootFolder)) {
+      this.companiesFolder = this.rootFolder.replace(
+        /\/projects$/i,
+        '/Companies',
+      );
+    } else {
+      this.companiesFolder = `${this.rootFolder}/Companies`;
+    }
 
     const token = Buffer.from(`${this.user}:${this.appPassword}`).toString(
       'base64',
@@ -55,6 +69,10 @@ export class NextcloudHttpService {
 
   getRootFolder(): string {
     return this.rootFolder;
+  }
+
+  getCompaniesFolder(): string {
+    return this.companiesFolder;
   }
 
   getUser(): string {
@@ -343,15 +361,29 @@ export class NextcloudHttpService {
       return error;
     }
 
-    const axiosError = error as AxiosError<{ message?: string }>;
+    const axiosError = error as AxiosError<unknown>;
     const status = axiosError?.response?.status;
     const responseData = axiosError?.response?.data;
-    const detail =
-      typeof responseData === 'object' && responseData?.message
-        ? responseData.message
-        : typeof responseData === 'string'
-          ? responseData
-          : axiosError?.message ?? 'Erreur inconnue';
+    const messageProp =
+      typeof responseData === 'object' &&
+      responseData !== null &&
+      'message' in responseData &&
+      typeof (responseData as { message?: unknown }).message === 'string'
+        ? (responseData as { message: string }).message.trim()
+        : '';
+    const detail = messageProp
+      ? messageProp
+      : typeof responseData === 'string' && responseData.trim()
+        ? responseData.trim()
+        : responseData !== undefined &&
+            responseData !== null &&
+            responseData !== '' &&
+            !(
+              typeof responseData === 'object' &&
+              Object.keys(responseData).length === 0
+            )
+          ? JSON.stringify(responseData)
+          : (axiosError?.message ?? 'Erreur inconnue');
 
     this.logger.error(
       `[${context}] Erreur Nextcloud (${status ?? axiosError?.code ?? 'NETWORK'}): ${detail}`,

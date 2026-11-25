@@ -17,15 +17,17 @@ export const NewEntityModal: React.FC<NewEntityModalProps> = ({ theme = 'light' 
   const [capital, setCapital] = useState('50000')
   const [taxRegime, setTaxRegime] = useState<TaxRegime>('IS Standard')
   const [revolutIban, setRevolutIban] = useState('FR76 1005 7000 0567 8901 2345 678')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const isDark = theme === 'dark'
 
   if (!isNewEntityModalOpen) return null
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
-    createEntity(
+    if (!name.trim() || isSubmitting) return
+    setIsSubmitting(true)
+    const created = await createEntity(
       name.trim(),
       type,
       manager.trim(),
@@ -33,8 +35,11 @@ export const NewEntityModal: React.FC<NewEntityModalProps> = ({ theme = 'light' 
       taxRegime,
       revolutIban.trim()
     )
-    setName('')
-    setIsNewEntityModalOpen(false)
+    setIsSubmitting(false)
+    if (created) {
+      setName('')
+      setIsNewEntityModalOpen(false)
+    }
   }
 
   return (
@@ -198,10 +203,10 @@ export const NewEntityModal: React.FC<NewEntityModalProps> = ({ theme = 'light' 
               </button>
               <button
                 type="submit"
-                disabled={!name.trim()}
+                disabled={!name.trim() || isSubmitting}
                 className="px-6 py-2 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black disabled:opacity-40 shadow-md cursor-pointer"
               >
-                Créer la structure
+                {isSubmitting ? 'Création sur Nextcloud...' : 'Créer la structure'}
               </button>
             </div>
           </form>

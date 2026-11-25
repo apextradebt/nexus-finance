@@ -134,18 +134,39 @@ export class TasksService {
       dto.duedate !== undefined ? dto.duedate : (currentCard.duedate ?? null);
     const mergedOrder =
       dto.order !== undefined ? dto.order : (currentCard.order ?? 0);
+    const mergedOwner =
+      typeof currentCard.owner === 'string' && currentCard.owner.trim()
+        ? currentCard.owner.trim()
+        : typeof currentCard.owner === 'object' && currentCard.owner?.uid
+          ? currentCard.owner.uid
+          : this.nextcloud.getUser();
 
-    const updatedCard = await this.nextcloud.deckPut<DeckCard>(
+    let updatedCard = await this.nextcloud.deckPut<DeckCard>(
       `/boards/${projectId}/stacks/${currentStackId}/cards/${taskId}`,
       {
         title: mergedTitle,
         description: mergedDescription,
-        type: 'plain',
+        type: currentCard.type || 'plain',
+        owner: mergedOwner,
         order: mergedOrder,
         duedate: mergedDuedate,
-        stackId: targetStackId,
       },
     );
+
+    if (targetStackId !== currentStackId) {
+      await this.nextcloud.deckPut(
+        `/boards/${projectId}/stacks/${currentStackId}/cards/${taskId}/reorder`,
+        {
+          order: mergedOrder,
+          stackId: targetStackId,
+        },
+      );
+      updatedCard = await this.nextcloud
+        .deckGet<DeckCard>(
+          `/boards/${projectId}/stacks/${targetStackId}/cards/${taskId}`,
+        )
+        .catch(() => ({ ...updatedCard, stackId: targetStackId }));
+    }
 
     if (dto.assignedUsers !== undefined) {
       await this.syncCardAssignees(

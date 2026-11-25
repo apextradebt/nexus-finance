@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { CompaniesModule } from './companies/companies.module';
 import { FilesModule } from './files/files.module';
 import { NextcloudModule } from './nextcloud/nextcloud.module';
 import { NotesModule } from './notes/notes.module';
@@ -17,6 +18,7 @@ import { TasksModule } from './tasks/tasks.module';
     TasksModule,
     FilesModule,
     NotesModule,
+    CompaniesModule,
   ],
 })
 export class AppModule {}
