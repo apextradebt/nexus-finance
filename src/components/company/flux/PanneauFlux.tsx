@@ -17,7 +17,7 @@ import {
   Waves,
 } from 'lucide-react'
 import { useCompany } from '../../../context/CompanyContext'
-import { leviersNeutres, simuler, societeDeBase, situationDe } from '../../../fiscal/moteur'
+import { leviersNeutres, objectifDe, simuler, societeDeBase, situationDe } from '../../../fiscal/moteur'
 import { optimiser } from '../../../fiscal/optimiseur'
 import { ANNEE_BAREMES } from '../../../fiscal/baremes'
 import type { ActeurFlux, FlowModel, Leviers, ParametresSociete } from '../../../fiscal/types'
@@ -52,6 +52,9 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
   const t = simulationFlux.totaux
   const n = simulationNeutre.totaux
   const economie = n.totalPrelevements - t.totalPrelevements
+  const objectif = objectifDe(flowModel)
+  const distribuer = objectif === 'distribuer'
+  const sciAIr = (id: string) => (flowModel.societes[id]?.regimeSci ?? 'IR') === 'IR'
 
   const maj = (patch: Partial<FlowModel>, immediate = false) => updateFlowModel({ ...flowModel, ...patch }, immediate)
   const majSociete = (id: string, patch: Partial<ParametresSociete>) =>
@@ -183,6 +186,43 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
             aide="Achats, sous-traitance, logiciels…"
           />
         </div>
+
+        <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-4 mb-1">Objectif</span>
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
+          {(
+            [
+              ['distribuer', 'Tout distribuer sauf une réserve'],
+              ['garder', 'Garder le max dans les sociétés'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => maj({ objectif: id }, true)}
+              className={`py-2 px-2 rounded-xl text-[11px] font-bold leading-tight cursor-pointer ${
+                objectif === id
+                  ? 'bg-white dark:bg-slate-900 shadow text-indigo-600 dark:text-indigo-300'
+                  : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {distribuer ? (
+          <div className="mt-3">
+            <ChampNombre
+              label="Argent à garder dans les sociétés (/an, après IS)"
+              valeur={flowModel.reserveGroupe ?? 0}
+              onChange={(v) => maj({ reserveGroupe: v })}
+              aide="Tout le reste remonte jusqu'aux associés. L'optimiseur choisit dans quelle société garder cette réserve."
+            />
+          </div>
+        ) : (
+          <p className="text-[10px] text-slate-400 mt-2">
+            Seul le besoin net de chaque associé est versé ; le reste reste dans les sociétés.
+          </p>
+        )}
       </Carte>
 
       {/* Résultat */}
@@ -209,7 +249,7 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
           <Kpi
             label="Gardé dans les sociétés"
             valeur={euros(t.netEntreprises)}
-            detail={`Sans optimisation : ${euros(n.netEntreprises)}`}
+            detail={distribuer ? `Réserve visée : ${euros(t.reserveVisee)}` : `Sans optimisation : ${euros(n.netEntreprises)}`}
             ton="bon"
           />
           <Kpi label="Net des associés" valeur={euros(t.netPersonnes)} detail="Avantages compris" ton="bon" />
@@ -278,8 +318,9 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
           </button>
         )}
         <p className="text-[10px] text-slate-400 mt-2">
-          L'optimiseur couvre d'abord le besoin net de chaque associé, puis garde le reste dans les sociétés en
-          payant le moins possible.
+          {distribuer
+            ? "L'optimiseur respecte les salaires de base, garde la réserve là où elle coûte le moins, puis verse le reste aux associés par le chemin le moins imposé (salaire, management fees, dividendes)."
+            : "L'optimiseur respecte les salaires de base et le besoin net de chaque associé, puis garde le reste dans les sociétés en payant le moins possible."}
         </p>
       </Carte>
 
@@ -309,7 +350,10 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 mt-0.5">
                   <span>
-                    {s.besoinNetAnnuel > 0 ? `Besoin ${euros(s.besoinNetAnnuel)}/an` : 'Aucun besoin fixé'}
+                    {(s.salaireBaseNetMensuel ?? 0) > 0
+                      ? `Salaire de base ${euros(s.salaireBaseNetMensuel ?? 0)} net/mois`
+                      : 'Pas de salaire de base'}
+                    {s.besoinNetAnnuel > 0 && ` • besoin ${euros(s.besoinNetAnnuel)}/an`}
                     {nbAvantages > 0 && ` • ${nbAvantages} avantage${nbAvantages > 1 ? 's' : ''}`}
                   </span>
                   <span className="text-purple-500 font-semibold">Situation & avantages →</span>
@@ -386,8 +430,22 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
                 aide="HT par an, pour des prestations réelles (direction, stratégie…)."
               />
             ))}
-          {entreprises
-            .filter((e) => !(e.role === 'sci' && (flowModel.societes[e.id]?.regimeSci ?? 'IR') === 'IR'))
+          {distribuer &&
+            entreprises
+              .filter((e) => !(e.role === 'sci' && sciAIr(e.id)))
+              .map((e) => (
+                <ChampNombre
+                  key={e.id}
+                  label={`Gardé par ${e.nom} (après IS)`}
+                  valeur={flowModel.leviers.reserves?.[e.id] ?? 0}
+                  onChange={(v) =>
+                    maj({ leviers: { ...flowModel.leviers, reserves: { ...flowModel.leviers.reserves, [e.id]: v } } })
+                  }
+                  aide="Le reste de son bénéfice est distribué à ses associés."
+                />
+              ))}
+          {!distribuer && entreprises
+            .filter((e) => !(e.role === 'sci' && sciAIr(e.id)))
             .map((e) => {
               const taux = flowModel.leviers.distribution[e.id] ?? 0
               return (
@@ -427,14 +485,24 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
       >
         <div className="space-y-4">
           {entreprises
-            .filter((e) => e.id !== base?.id)
             .map((e) => {
               const p = flowModel.societes[e.id] ?? {}
               return (
                 <div key={e.id} className="space-y-2">
                   <p className="text-xs font-bold">
-                    {e.nom} <span className="text-[10px] font-semibold text-slate-400">{ROLE_LABEL[e.role]}</span>
+                    {e.nom}{' '}
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {e.id === base?.id ? 'Société de base' : ROLE_LABEL[e.role]}
+                    </span>
                   </p>
+                  {distribuer && !(e.role === 'sci' && sciAIr(e.id)) && (
+                    <ChampNombre
+                      label="Minimum à garder chaque année (après IS)"
+                      valeur={p.reserveMinimum ?? 0}
+                      onChange={(v) => majSociete(e.id, { reserveMinimum: v })}
+                      aide="Imposé à l'optimiseur, en plus de sa propre répartition de la réserve."
+                    />
+                  )}
                   {e.role === 'holding' && (
                     <>
                       <label className="flex items-center gap-2 text-[11px] cursor-pointer">
@@ -497,7 +565,7 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
                       </div>
                     </>
                   )}
-                  {e.role === 'societe' && (
+                  {e.role === 'societe' && e.id !== base?.id && (
                     <ChampNombre
                       label="Résultat avant IS estimé (/an)"
                       valeur={p.resultatAvantIs ?? 0}

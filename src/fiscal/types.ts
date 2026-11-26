@@ -18,6 +18,8 @@ export interface SituationPersonnelle {
   besoinNetAnnuel: number
   /** Dividendes imposés au barème (abattement 40 %) au lieu du PFU. */
   optionBareme: boolean
+  /** Salaire de base garanti, en net mensuel (l'optimiseur peut verser plus, jamais moins). */
+  salaireBaseNetMensuel?: number
   /** Société qui peut rémunérer la personne (président / dirigeant). Vide = aucune. */
   dirigeantDe?: string
   avantages: Record<string, AvantageChoisi>
@@ -37,6 +39,8 @@ export interface ParametresSociete {
   regimeSci?: 'IR' | 'IS'
   /** SCI à l'IS : amortissement annuel du bien. */
   amortissement?: number
+  /** Montant minimum que cette société garde chaque année (après IS). */
+  reserveMinimum?: number
 }
 
 /** Décisions que l'optimiseur peut ajuster (ou que l'utilisateur règle à la main). */
@@ -45,15 +49,27 @@ export interface Leviers {
   salaires: Record<string, number>
   /** Management fees annuels HT facturés par chaque holding à la société de base. */
   prestations: Record<string, number>
-  /** Part du résultat net distribuée en dividendes (0 à 1), par société. */
+  /** Part du résultat net distribuée en dividendes (0 à 1), par société (objectif « garder »). */
   distribution: Record<string, number>
+  /** Montant gardé par chaque société après IS (objectif « distribuer ») ; le reste est distribué. */
+  reserves?: Record<string, number>
 }
+
+/**
+ * distribuer : chaque société garde sa réserve, tout le reste remonte jusqu'aux associés
+ *              (l'optimiseur choisit où garder la réserve et par quel chemin verser le reste) ;
+ * garder     : on garde le maximum dans les sociétés, en ne versant que le besoin des associés.
+ */
+export type ObjectifFlux = 'distribuer' | 'garder'
 
 export interface FlowModel {
   version: 1
   baseNodeId?: string
   chiffreAffaires: number
   chargesExternes: number
+  objectif?: ObjectifFlux
+  /** Objectif « distribuer » : argent à garder dans les sociétés du groupe chaque année (après IS). */
+  reserveGroupe?: number
   /** parts[societe][detenteur] = pourcentage (0–100). */
   parts: Record<string, Record<string, number>>
   societes: Record<string, ParametresSociete>
@@ -118,6 +134,8 @@ export interface ResultatPersonne {
 }
 
 export interface TotauxSimulation {
+  /** Réserve visée par l'objectif « distribuer » (0 sinon). */
+  reserveVisee: number
   is: number
   ir: number
   prelevementsSociaux: number

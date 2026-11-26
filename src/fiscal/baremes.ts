@@ -96,3 +96,7 @@ export const remunerationPresident = (brut: number) => {
     netImposable: Math.max(0, netImposableAvantAbattement - abattement),
   }
 }
+
+/** Brut annuel nécessaire pour un net annuel donné (président de SAS). */
+export const brutDepuisNet = (netAnnuel: number) =>
+  Math.max(0, netAnnuel) / (1 - BAREMES.chargesSalarialesPresident)

@@ -151,7 +151,18 @@ export const FicheAssocie: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = '
             aide={`Soit ${euros(situation.besoinNetAnnuel / 12)} par mois. 0 = tout laisser dans les sociétés`}
           />
         </div>
-        <div className="grid sm:grid-cols-2 gap-3 mb-6">
+        <div className="grid sm:grid-cols-2 gap-3 mb-3">
+          <ChampNombre
+            label="Salaire de base (net par mois)"
+            valeur={situation.salaireBaseNetMensuel ?? 0}
+            onChange={(v) => majSituation({ salaireBaseNetMensuel: v })}
+            suffixe="€/mois"
+            aide={
+              situation.dirigeantDe
+                ? `Garanti chaque mois ; l'optimiseur peut verser plus. ≈ ${euros(((situation.salaireBaseNetMensuel ?? 0) * 12) / 0.78)} brut/an`
+                : 'Choisis ci-contre la société qui le verse.'
+            }
+          />
           <label className="block">
             <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
               Peut être rémunéré par (dirigeant de)
@@ -171,7 +182,9 @@ export const FicheAssocie: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = '
               ))}
             </select>
           </label>
-          <label className="flex items-start gap-2 text-[11px] cursor-pointer pt-5">
+        </div>
+        <div className="mb-6">
+          <label className="flex items-start gap-2 text-[11px] cursor-pointer">
             <input
               type="checkbox"
               className="accent-indigo-600 mt-0.5"

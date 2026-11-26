@@ -1,4 +1,4 @@
-import { BAREMES, impotRevenuFoyer, impotSocietes, remunerationPresident } from './baremes'
+import { BAREMES, brutDepuisNet, impotRevenuFoyer, impotSocietes, remunerationPresident } from './baremes'
 import { AVANTAGES, valeursAvantage, type ImpactAvantage } from './avantages'
 import {
   ETAT_NODE_ID,
@@ -6,6 +6,7 @@ import {
   type FlowModel,
   type FluxCalcule,
   type Leviers,
+  type ObjectifFlux,
   type ResultatPersonne,
   type ResultatSimulation,
   type ResultatSociete,
@@ -34,8 +35,15 @@ export const modeleVide = (): FlowModel => ({
   parts: {},
   societes: {},
   personnes: {},
-  leviers: { salaires: {}, prestations: {}, distribution: {} },
+  objectif: 'distribuer',
+  reserveGroupe: 0,
+  leviers: { salaires: {}, prestations: {}, distribution: {}, reserves: {} },
 })
+
+export const objectifDe = (model: FlowModel): ObjectifFlux => model.objectif ?? 'distribuer'
+
+/** Salaire brut annuel minimum d'une personne (salaire de base garanti). */
+export const salaireBaseBrut = (s: SituationPersonnelle) => brutDepuisNet((s.salaireBaseNetMensuel ?? 0) * 12)
 
 /** Complète un modèle lu sur Nextcloud (champs manquants, ancienne version). */
 export const normaliserModele = (m?: Partial<FlowModel> | null): FlowModel => {
@@ -51,6 +59,7 @@ export const normaliserModele = (m?: Partial<FlowModel> | null): FlowModel => {
       salaires: m.leviers?.salaires ?? {},
       prestations: m.leviers?.prestations ?? {},
       distribution: m.leviers?.distribution ?? {},
+      reserves: m.leviers?.reserves ?? {},
     },
   }
 }
@@ -102,6 +111,7 @@ export const societeDeBase = (acteurs: ActeurFlux[], model: FlowModel) => {
 export const leviersNeutres = (acteurs: ActeurFlux[]): Leviers => ({
   salaires: {},
   prestations: {},
+  reserves: {},
   distribution: Object.fromEntries(
     acteurs.filter((a) => a.role === 'societe' || a.role === 'holding' || a.role === 'sci').map((a) => [a.id, 1])
   ),
@@ -195,9 +205,17 @@ export function simuler(acteurs: ActeurFlux[], model: FlowModel): ResultatSimula
   for (const p of personnes) {
     const s = situationDe(model, p.id)
     const employeur = s.dirigeantDe && comptes.has(s.dirigeantDe) ? s.dirigeantDe : undefined
-    if (!employeur) continue
-    const brut = Math.max(0, model.leviers.salaires[p.id] ?? 0)
+    if (!employeur) {
+      if ((s.salaireBaseNetMensuel ?? 0) > 0)
+        alertes.push(`${p.nom} : choisis la société qui verse son salaire de base (fiche associé).`)
+      continue
+    }
     const avantages = sommeImpacts(impactsAvantages(s).map((x) => x.impact))
+    // Salaire de base garanti en net, même quand un avantage en nature alourdit les cotisations
+    const brutBase = brutDepuisNet(
+      (s.salaireBaseNetMensuel ?? 0) * 12 + (s.salaireBaseNetMensuel ? avantages.avantageEnNature * BAREMES.chargesSalarialesPresident : 0)
+    )
+    const brut = Math.max(brutBase, model.leviers.salaires[p.id] ?? 0)
     if (brut <= 0 && avantages.coutEntreprise <= 0) continue
     if (brut <= 0 && s.avantages['titres-restaurant']?.actif)
       alertes.push(`${p.nom} : les titres-restaurant demandent un mandat rémunéré par un salaire.`)
@@ -278,8 +296,15 @@ export function simuler(acteurs: ActeurFlux[], model: FlowModel): ResultatSimula
       const imposable = resultatAvantIs - c.dividendesExoneres * (1 - BAREMES.quotePartMereFille)
       is = impotSocietes(imposable)
       const net = resultatAvantIs - is
-      const taux = Math.min(1, Math.max(0, model.leviers.distribution[id] ?? 0))
-      const distribuable = Math.max(0, net) * taux
+      let distribuable: number
+      if (objectifDe(model) === 'distribuer') {
+        // La société garde sa réserve, tout le reste est distribué
+        const garde = Math.max(model.leviers.reserves?.[id] ?? 0, p.reserveMinimum ?? 0)
+        distribuable = Math.max(0, net - garde)
+      } else {
+        const taux = Math.min(1, Math.max(0, model.leviers.distribution[id] ?? 0))
+        distribuable = Math.max(0, net) * taux
+      }
       for (const h of holders) {
         const montant = distribuable * h.part
         if (montant <= 0) continue
@@ -376,6 +401,7 @@ export function simuler(acteurs: ActeurFlux[], model: FlowModel): ResultatSimula
     societes: resultats,
     personnes: resPersonnes,
     totaux: {
+      reserveVisee: objectifDe(model) === 'distribuer' ? Math.max(0, model.reserveGroupe ?? 0) : 0,
       is,
       ir,
       prelevementsSociaux,
