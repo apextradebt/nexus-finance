@@ -57,7 +57,15 @@ Capot fermé, il faut un écran externe branché ; sinon laisser le capot ouvert
 
 **Accès de Rémy** : sur le même réseau, l'adresse `http://<nom-du-mac>.local` suffit.
 Depuis ailleurs, installer [Tailscale](https://tailscale.com) sur les deux machines, puis utiliser l'adresse Tailscale du Mac.
-Ne pas ouvrir de ports sur la box : l'appli n'a pas de connexion par mot de passe.
+
+**Accès par Internet avec DuckDNS** : l'appli et l'API sont protégées par un identifiant et un mot de passe
+(`ERP_USER` / `ERP_PASSWORD` dans `deploy/mac/.env`, créés par `install.sh`).
+1. Sur <https://www.duckdns.org>, créer un nom (ex. `nexus-tom`) et noter le jeton (token).
+2. Dans `deploy/mac/.env` : `PUBLIC_DOMAIN=nexus-tom.duckdns.org` et `DUCKDNS_TOKEN=<jeton>`, puis relancer `./deploy/mac/install.sh`.
+3. Sur la box : IP fixe pour le Mac, et rediriger le port externe **80 vers le port interne 8080**, et **443 vers 8443**
+   (Docker Desktop n'accepte les ports 80/443 que depuis le Mac lui-même). Ne pas ouvrir 8081 (Nextcloud).
+   Depuis un autre appareil du réseau local, l'appli est sur `http://<nom-du-mac>.local:8080`.
+4. Rémy ouvre `https://nexus-tom.duckdns.org` et saisit l'identifiant et le mot de passe.
 
 ## Message à donner à Claude Code sur le Mac
 

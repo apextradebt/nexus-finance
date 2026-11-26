@@ -52,8 +52,32 @@ else
   sed -i '' -e "s/^MAC_HOSTNAME=.*/MAC_HOSTNAME=$MAC_HOSTNAME/" -e "s/^MAC_IP=.*/MAC_IP=$MAC_IP/" "$DIR/.env"
   ok ".env existant conservé"
 fi
+
+# Mot de passe de l'appli (ajouté une seule fois, y compris sur une installation existante)
+if ! grep -q '^ERP_PASSWORD_HASH=' "$DIR/.env"; then
+  erp_pass="$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)"
+  erp_hash="$(docker run --rm caddy:2-alpine caddy hash-password --plaintext "$erp_pass")"
+  [[ "$erp_hash" == \$2* ]] || stop "Impossible de générer le mot de passe de l'appli."
+  cat >> "$DIR/.env" <<EOF
+
+# Accès à l'appli (local et Internet) : identifiant et mot de passe à donner à Rémy
+ERP_USER=nexus
+ERP_PASSWORD=$erp_pass
+# Entre guillemets simples : le hash contient des « \$ »
+ERP_PASSWORD_HASH='$erp_hash'
+# Adresse publique, ex. nexus-tom.duckdns.org (vide = accès local seulement)
+PUBLIC_DOMAIN=
+# Jeton DuckDNS (affiché sur duckdns.org une fois connecté) : met l'adresse à jour quand l'IP change
+DUCKDNS_TOKEN=
+EOF
+  ok "Mot de passe de l'appli créé (ERP_PASSWORD dans deploy/mac/.env)"
+fi
 # shellcheck disable=SC1091
 set -a; source "$DIR/.env"; set +a
+if [[ -n "${PUBLIC_DOMAIN:-}" && -n "${DUCKDNS_TOKEN:-}" ]]; then
+  COMPOSE+=(--profile duckdns)
+  ok "Mise à jour DuckDNS activée pour $PUBLIC_DOMAIN"
+fi
 
 # ---------------------------------------------------------------- 3. Construction et démarrage
 etape "Construction des images et démarrage (la première fois : 5 à 10 minutes)"
@@ -94,7 +118,7 @@ occ config:system:set trusted_domains 4 --value="nextcloud" >/dev/null
 etape "Vérification de l'API"
 "${COMPOSE[@]}" restart api >/dev/null
 for i in $(seq 1 60); do
-  code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${APP_PORT:-80}/api/companies" || true)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' -u "$ERP_USER:$ERP_PASSWORD" "http://localhost:${APP_PORT:-80}/api/companies" || true)"
   if [[ "$code" == "200" ]]; then ok "API opérationnelle (sociétés lues dans Nextcloud)"; break; fi
   [[ $i -eq 60 ]] && avert "L'API répond « $code ». Voir : docker compose -f deploy/mac/docker-compose.yml logs api"
   sleep 3
@@ -108,6 +132,8 @@ $(printf '\033[1;32m')Nexus ERP est en ligne.$(printf '\033[0m')
 
   Appli (Tom et Rémy)      http://$MAC_HOSTNAME.local$PORT_SUFFIXE
                            http://$MAC_IP$PORT_SUFFIXE
+$( [[ -n "${PUBLIC_DOMAIN:-}" ]] && echo "                           https://$PUBLIC_DOMAIN   (depuis Internet)" )
+                           identifiant « $ERP_USER », mot de passe ERP_PASSWORD dans deploy/mac/.env
   Nextcloud (admin)        http://$MAC_HOSTNAME.local:${NEXTCLOUD_PORT:-8081}
                            identifiant « ${NEXTCLOUD_ADMIN_USER:-admin} », mot de passe dans deploy/mac/.env
   Documentation de l'API   http://$MAC_HOSTNAME.local$PORT_SUFFIXE/api/docs

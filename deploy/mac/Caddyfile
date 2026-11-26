@@ -1,5 +1,21 @@
-:80 {
+# Appli + API derrière un mot de passe.
+# - En local : http://<nom-du-mac>.local (port 80)
+# - Depuis Internet : https://$PUBLIC_DOMAIN (ex. nexus-tom.duckdns.org), certificat Let's Encrypt automatique
+#   (ports 80 et 443 de la box redirigés vers le Mac)
+# Identifiant et mot de passe : ERP_USER / ERP_PASSWORD dans deploy/mac/.env (générés par install.sh).
+
+{
+	# Redirections HTTP → HTTPS gérées plus bas, pour que http://localhost reste en HTTP sur le Mac
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+(app) {
 	encode gzip
+
+	basic_auth {
+		{$ERP_USER} {$ERP_PASSWORD_HASH}
+	}
 
 	# API NestJS (et sa documentation sur /api/docs)
 	handle /api/* {
@@ -12,4 +28,16 @@
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+# Adresse publique en HTTPS
+{$PUBLIC_DOMAIN} {
+	import app
+}
+
+# Réseau local en HTTP ; l'adresse publique tapée en http:// est renvoyée vers https://
+:80 {
+	@public host {$PUBLIC_DOMAIN}
+	redir @public https://{host}{uri} permanent
+	import app
 }
