@@ -29,7 +29,15 @@ import {
   companyApi,
   CompanyApiError,
   type ApiCompany,
+  type CreateCompanyRulePayload,
 } from '../services/companyApi'
+
+/** Options d'une création de société à partir d'un modèle (holding mère-fille, SCI…). */
+export interface CreateEntityOptions {
+  parentEntityId?: string
+  taxRate?: number
+  rules?: CreateCompanyRulePayload[]
+}
 
 function buildDefaultArborescenceNodes(
   entities: CompanyEntity[],
@@ -227,7 +235,8 @@ interface CompanyContextType {
     taxRegime: TaxRegime,
     revolutIban: string,
     customBalance?: number,
-    customDescription?: string
+    customDescription?: string,
+    options?: CreateEntityOptions
   ) => Promise<CompanyEntity | null>
   deleteEntity: (entityId: string) => Promise<void>
   refreshCompanies: () => Promise<void>
@@ -603,7 +612,8 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       taxRegime: TaxRegime,
       revolutIban: string,
       customBalance?: number,
-      customDescription?: string
+      customDescription?: string,
+      options?: CreateEntityOptions
     ): Promise<CompanyEntity | null> => {
       try {
         const created = await companyApi.createCompany({
@@ -615,11 +625,29 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
           revolutIban: revolutIban || undefined,
           revolutBalance: customBalance,
           description: customDescription,
+          parentEntityId: options?.parentEntityId || undefined,
+          taxRate: options?.taxRate,
         })
 
         const mapped = mapApiCompanyToEntity(created)
         setEntities((prev) => [...prev, mapped])
         setActiveEntityIdState(mapped.id)
+
+        // Règles du modèle choisi : ajoutées une par une (le serveur réécrit le fichier de métadonnées à chaque appel)
+        const reglesCreees: CompanyRule[] = []
+        for (const regle of options?.rules ?? []) {
+          try {
+            reglesCreees.push(
+              await companyApi.addRule(mapped.id, { ...regle, active: true })
+            )
+          } catch (err) {
+            pushToast(
+              'error',
+              getErrorMessage(err, `Règle « ${regle.title} » non enregistrée`)
+            )
+          }
+        }
+        if (reglesCreees.length) setRules((prev) => [...reglesCreees, ...prev])
 
         // Synchroniser également les blocs d'arborescence depuis le serveur
         const latestArbo = await companyApi

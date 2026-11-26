@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { SpatialBackground, HudViewportFrame } from '../components/layout'
 import { TopNavBar } from '../components/navigation/top'
 import { LeftSidebarDock } from '../components/navigation/sidebar'
@@ -19,6 +19,11 @@ const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
 export const SpatialHomePage: React.FC = () => {
   const [activeNav, setActiveNav] = useState(0) // Default to 3 ('Company')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
+
+  // Les classes « dark: » de Tailwind suivent le thème choisi dans l'appli
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+  }, [theme])
 
   return (
     <RoadmapProvider>

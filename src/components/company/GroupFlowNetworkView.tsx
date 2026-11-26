@@ -43,7 +43,10 @@ import type {
   EdgeCurveType,
   EdgeStyleType,
   EntityType,
+  TaxRegime,
 } from '../../types/company'
+import { MODELES_STRUCTURE, optionsDeCreation, type ModeleStructure } from '../../data/structureTemplates'
+import { ImpactModele, ModeleGrid, ReglesModele } from './StructureModele'
 
 // --- Types React Flow ---
 
@@ -338,6 +341,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     isSavingArborescence,
     persistArborescence,
     resetArborescence,
+    apiError,
   } = useCompany()
   const isDark = theme === 'dark'
 
@@ -580,6 +584,36 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
   const [newActorSubtitle, setNewActorSubtitle] = useState('')
   const [syncAsCompanyFolder, setSyncAsCompanyFolder] = useState(true)
   const [isCreatingActor, setIsCreatingActor] = useState(false)
+  // Échec de création sur Nextcloud : la fenêtre reste ouverte avec l'explication
+  const [erreurCreation, setErreurCreation] = useState<string | null>(null)
+
+  // Modèle de structure (holding mère-fille, SCI, compte perso…) pour une entreprise créée sur Nextcloud
+  const [acteurModeleId, setActeurModeleId] = useState('sas-operationnelle')
+  const [acteurReglesExclues, setActeurReglesExclues] = useState<Set<string>>(new Set())
+  const [acteurMontant, setActeurMontant] = useState('100000')
+  const [acteurTmi, setActeurTmi] = useState(0.3)
+  const acteurModele = MODELES_STRUCTURE.find((m) => m.id === acteurModeleId)
+  const acteurParametres = {
+    montant: parseFloat(acteurMontant) || 0,
+    tmi: acteurTmi,
+    capital: parseFloat(newActorAmount) || acteurModele?.capitalParDefaut || 0,
+  }
+  const avecModele = newActorCategory === 'company' && syncAsCompanyFolder
+  const choisirModeleActeur = (m: ModeleStructure | null) => {
+    setActeurReglesExclues(new Set())
+    setActeurModeleId(m ? m.id : '')
+    if (m) {
+      setNewActorBadge(m.type)
+      setActeurMontant(String(m.montantParDefaut))
+    }
+  }
+  const basculerRegleActeur = (titre: string) =>
+    setActeurReglesExclues((prev) => {
+      const suivant = new Set(prev)
+      if (suivant.has(titre)) suivant.delete(titre)
+      else suivant.add(titre)
+      return suivant
+    })
 
   // --- États Modale de liaison (création ou édition) ---
   const [pendingConnection, setPendingConnection] = useState<Connection | null>(
@@ -734,9 +768,49 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     closeEdgeModal()
   }
 
+  const fermerAjoutActeur = () => {
+    setNewActorName('')
+    setNewActorAmount('')
+    setNewActorSubtitle('')
+    setErreurCreation(null)
+    setIsAddActorOpen(false)
+  }
+
+  /** Ajoute le bloc au graphe seulement, sans créer de société sur Nextcloud. */
+  const ajouterNoeudLocal = () => {
+    const parsedAmount = newActorAmount ? Number(newActorAmount) : undefined
+    const id = `actor-${Date.now()}`
+    const newNode: ActorNodeType = {
+      id,
+      type: 'actor',
+      position: {
+        x: 240 + Math.round(Math.random() * 160),
+        y: 170 + Math.round(Math.random() * 140),
+      },
+      data: {
+        label: newActorName.trim(),
+        category: newActorCategory,
+        badge:
+          newActorBadge.trim() ||
+          (newActorCategory === 'asset' ? 'Bien' : 'Société'),
+        amount: Number.isFinite(parsedAmount) ? parsedAmount : undefined,
+        subtitle:
+          newActorSubtitle.trim() ||
+          (newActorCategory === 'asset' ? 'Bien possédé' : 'Acteur du groupe'),
+        isDark,
+      },
+    }
+    newNode.data.onEdit = () => openEditNodeModal(newNode)
+    const nextNodes = [...nodes, newNode]
+    setNodes(nextNodes)
+    persistArborescence(serializeNodes(nextNodes), serializeEdges(edges), undefined, true)
+    fermerAjoutActeur()
+  }
+
   const handleAddActor = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newActorName.trim() || isCreatingActor) return
+    setErreurCreation(null)
 
     setIsCreatingActor(true)
     const parsedAmount = newActorAmount ? Number(newActorAmount) : undefined
@@ -749,8 +823,9 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     try {
       if (newActorCategory === 'company' && syncAsCompanyFolder) {
         const badgeUpper = newActorBadge.trim().toUpperCase()
-        const resolvedType: EntityType =
-          badgeUpper === 'HOLDING'
+        const resolvedType: EntityType = acteurModele
+          ? acteurModele.type
+          : badgeUpper === 'HOLDING'
             ? 'Holding'
             : badgeUpper === 'SCI'
               ? 'SCI'
@@ -765,10 +840,15 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
           resolvedType,
           'Marc Delattre',
           validAmount ?? 50000,
-          resolvedType === 'Holding' ? 'IS - Régime Mère-Fille' : 'IS Standard',
+          acteurModele
+            ? (acteurModele.taxRegime as TaxRegime)
+            : resolvedType === 'Holding'
+              ? 'IS - Régime Mère-Fille'
+              : 'IS Standard',
           '',
           validAmount ?? 20000,
-          newActorSubtitle.trim() || undefined
+          newActorSubtitle.trim() || acteurModele?.accroche,
+          optionsDeCreation(acteurModele, acteurReglesExclues, acteurParametres)
         )
 
         if (created) {
@@ -783,7 +863,9 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                   ? 'holding'
                   : created.type === 'SCI'
                     ? 'asset'
-                    : 'company',
+                    : created.type === 'Compte perso'
+                      ? 'person'
+                      : 'company',
               badge: newActorBadge.trim() || created.type,
               amount: created.revolutBalance,
               subtitle:
@@ -804,44 +886,17 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
             undefined,
             true
           )
+          fermerAjoutActeur()
+        } else {
+          setErreurCreation(
+            apiError
+              ? `La société n'a pas pu être créée : ${apiError}`
+              : "La société n'a pas pu être créée sur Nextcloud (voir le message d'erreur)."
+          )
         }
       } else {
-        const id = `actor-${Date.now()}`
-        const newNode: ActorNodeType = {
-          id,
-          type: 'actor',
-          position: pos,
-          data: {
-            label: newActorName.trim(),
-            category: newActorCategory,
-            badge:
-              newActorBadge.trim() ||
-              (newActorCategory === 'asset' ? 'Bien' : 'Société'),
-            amount: validAmount,
-            subtitle:
-              newActorSubtitle.trim() ||
-              (newActorCategory === 'asset'
-                ? 'Bien possédé'
-                : 'Acteur du groupe'),
-            isDark,
-          },
-        }
-        newNode.data.onEdit = () => openEditNodeModal(newNode)
-
-        const nextNodes = [...nodes, newNode]
-        setNodes(nextNodes)
-        persistArborescence(
-          serializeNodes(nextNodes),
-          serializeEdges(edges),
-          undefined,
-          true
-        )
+        ajouterNoeudLocal()
       }
-
-      setNewActorName('')
-      setNewActorAmount('')
-      setNewActorSubtitle('')
-      setIsAddActorOpen(false)
     } finally {
       setIsCreatingActor(false)
     }
@@ -978,7 +1033,10 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
           <button
             id="arborescence-add-actor-btn"
             type="button"
-            onClick={() => setIsAddActorOpen(true)}
+            onClick={() => {
+              setErreurCreation(null)
+              setIsAddActorOpen(true)
+            }}
             className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/25 transition-all cursor-pointer"
           >
             <Plus size={16} />
@@ -1004,7 +1062,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleAddActor(e)}
-            className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border ${isDark
+            className={`w-full ${avecModele ? 'max-w-2xl' : 'max-w-md'} max-h-full overflow-y-auto custom-scrollbar rounded-3xl p-6 shadow-2xl border ${isDark
               ? 'bg-slate-900 border-slate-700 text-white'
               : 'bg-white border-slate-200 text-slate-800'
               }`}
@@ -1130,7 +1188,48 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                   </span>
                 </label>
               )}
+
+              {avecModele && (
+                <div className="space-y-4 pt-2">
+                  <ModeleGrid modeleId={acteurModeleId} onChoisir={choisirModeleActeur} isDark={isDark} compact />
+                  {acteurModele && (
+                    <ReglesModele
+                      modele={acteurModele}
+                      exclues={acteurReglesExclues}
+                      onBasculer={basculerRegleActeur}
+                      isDark={isDark}
+                    />
+                  )}
+                  {acteurModele && (
+                    <ImpactModele
+                      modele={acteurModele}
+                      parametres={acteurParametres}
+                      montant={acteurMontant}
+                      onMontant={setActeurMontant}
+                      onTmi={setActeurTmi}
+                      isDark={isDark}
+                    />
+                  )}
+                </div>
+              )}
             </div>
+
+            {erreurCreation && (
+              <div className="mt-5 p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs space-y-2">
+                <p className="font-semibold">{erreurCreation}</p>
+                <p>
+                  Le serveur nexus-erp-api et Nextcloud doivent être démarrés pour créer une société. En attendant, vous pouvez
+                  ajouter le bloc au graphe seul, mais sans serveur il disparaîtra au rechargement de la page.
+                </p>
+                <button
+                  type="button"
+                  onClick={ajouterNoeudLocal}
+                  className="px-3 py-1.5 rounded-xl bg-white border border-red-200 font-semibold hover:bg-red-100 cursor-pointer"
+                >
+                  Ajouter seulement au graphe
+                </button>
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 mt-6">
               <button

@@ -14,7 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-export const ENTITY_TYPES = ['Holding', 'SAS', 'SCI', 'SARL', 'EURL'] as const;
+export const ENTITY_TYPES = ['Holding', 'SAS', 'SCI', 'SARL', 'EURL', 'Compte perso'] as const;
 export type EntityTypeValue = (typeof ENTITY_TYPES)[number];
 
 export const RULE_CATEGORIES = ['legal', 'custom'] as const;

@@ -1,6 +1,6 @@
 export type UserRole = 'GERANT' | 'ADMIN' | 'COLLABORATEUR'
 
-export type EntityType = 'Holding' | 'SAS' | 'SCI' | 'SARL' | 'EURL'
+export type EntityType = 'Holding' | 'SAS' | 'SCI' | 'SARL' | 'EURL' | 'Compte perso'
 
 export type TaxRegime = 'IS - Régime Mère-Fille' | 'IS Standard' | 'IR'
 
