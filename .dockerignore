@@ -1,0 +1,10 @@
+.git
+.claude
+**/node_modules
+dist
+nexus-erp-api/dist
+nexus-erp-api/.env
+data
+pilotage
+deploy/mac/.env
+deploy/mac/sauvegardes

@@ -23,3 +23,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Déploiement Mac : secrets et sauvegardes locales
+deploy/mac/.env
+deploy/mac/sauvegardes/

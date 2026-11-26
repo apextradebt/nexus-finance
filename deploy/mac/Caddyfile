@@ -1,0 +1,15 @@
+:80 {
+	encode gzip
+
+	# API NestJS (et sa documentation sur /api/docs)
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+
+	# Appli React : toutes les autres adresses renvoient index.html
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
