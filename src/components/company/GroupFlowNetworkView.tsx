@@ -33,7 +33,6 @@ import {
   Sparkles,
   Cloud,
   Loader2,
-  RotateCcw,
   Pencil,
   Landmark,
 } from 'lucide-react'
@@ -346,7 +345,6 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     arborescenceVersion,
     isSavingArborescence,
     persistArborescence,
-    resetArborescence,
     apiError,
     vueFlux,
     simulationFlux,
@@ -1173,17 +1171,6 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => void resetArborescence()}
-            title="Réinitialiser la disposition par défaut"
-            className={`p-2.5 rounded-2xl border backdrop-blur-md transition-colors cursor-pointer ${isDark
-              ? 'bg-slate-900/85 border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800'
-              : 'bg-white/90 border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white'
-              }`}
-          >
-            <RotateCcw size={14} />
-          </button>
 
           <button
             id="arborescence-add-actor-btn"
