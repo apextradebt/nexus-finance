@@ -1,3 +1,4 @@
+import type { FlowModel } from '../fiscal/types'
 import { API_BASE_URL } from './roadmapApi'
 import type {
   ArborescenceEdge,
@@ -75,6 +76,7 @@ export interface ApiArborescenceState {
   nodes: ArborescenceNode[]
   edges: ArborescenceEdge[]
   simulationAmount?: number
+  flowModel?: Partial<FlowModel>
   updatedAt?: string
 }
 
@@ -331,6 +333,7 @@ export const companyApi = {
     nodes: ArborescenceNode[]
     edges: ArborescenceEdge[]
     simulationAmount?: number
+    flowModel?: FlowModel
   }): Promise<ApiArborescenceState> {
     return requestCompanyJson<ApiArborescenceState>('/companies/arborescence', {
       method: 'PUT',

@@ -31,6 +31,9 @@ import {
   type ApiCompany,
   type CreateCompanyRulePayload,
 } from '../services/companyApi'
+import type { ActeurFlux, FlowModel, ResultatSimulation } from '../fiscal/types'
+import { leviersNeutres, modeleVide, normaliserModele, sansAvantages, simuler } from '../fiscal/moteur'
+import { acteursDepuisArborescence } from '../fiscal/acteurs'
 
 /** Options d'une création de société à partir d'un modèle (holding mère-fille, SCI…). */
 export interface CreateEntityOptions {
@@ -297,6 +300,17 @@ interface CompanyContextType {
   ) => void
   resetArborescence: () => Promise<void>
 
+  // Gestion des flux (enregistrée avec l'arborescence)
+  flowModel: FlowModel
+  updateFlowModel: (next: FlowModel, immediate?: boolean) => void
+  vueFlux: 'neutre' | 'simulee'
+  setVueFlux: (v: 'neutre' | 'simulee') => void
+  ficheAssocieId: string | null
+  setFicheAssocieId: (id: string | null) => void
+  acteursFlux: ActeurFlux[]
+  simulationFlux: ResultatSimulation
+  simulationNeutre: ResultatSimulation
+
   // Loading & Feedback states
   isLoadingCompanies: boolean
   isLoadingFiles: boolean
@@ -364,6 +378,10 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isNewEntityModalOpen, setIsNewEntityModalOpen] = useState(false)
   const [isNewRuleModalOpen, setIsNewRuleModalOpen] = useState(false)
 
+  const [flowModel, setFlowModelState] = useState<FlowModel>(modeleVide)
+  const [vueFlux, setVueFlux] = useState<'neutre' | 'simulee'>('neutre')
+  const [ficheAssocieId, setFicheAssocieId] = useState<string | null>(null)
+
   const arboSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Vrai seulement une fois l'arborescence lue sur Nextcloud : avant, l'écran montre
   // le schéma d'exemple, qui ne doit jamais écraser la version enregistrée.
@@ -372,10 +390,12 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
     nodes: ArborescenceNode[]
     edges: ArborescenceEdge[]
     simulationAmount: number
+    flowModel: FlowModel
   }>({
     nodes: arborescenceNodes,
     edges: arborescenceEdges,
     simulationAmount,
+    flowModel,
   })
 
   const pushToast = useCallback(
@@ -438,10 +458,13 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       setArborescenceNodes(apiArbo.nodes)
       setArborescenceEdges(apiArbo.edges)
       setLastSavedArborescenceAt(apiArbo.updatedAt ?? null)
+      const modele = normaliserModele(apiArbo.flowModel)
+      setFlowModelState(modele)
       latestArboRef.current = {
         nodes: apiArbo.nodes,
         edges: apiArbo.edges,
         simulationAmount: simAmt,
+        flowModel: modele,
       }
       arboLoadedFromServerRef.current = true
       setArborescenceVersion((v) => v + 1)
@@ -534,6 +557,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       nodes: ArborescenceNode[]
       edges: ArborescenceEdge[]
       simulationAmount: number
+      flowModel: FlowModel
     }) => {
       if (!arboLoadedFromServerRef.current) {
         pushToast(
@@ -575,6 +599,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
         nodes,
         edges,
         simulationAmount: nextSim,
+        flowModel: latestArboRef.current.flowModel,
       }
 
       if (arboSaveTimerRef.current) {
@@ -590,6 +615,30 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [flushArborescenceSave]
+  )
+
+  const updateFlowModel = useCallback(
+    (next: FlowModel, immediate = false) => {
+      setFlowModelState(next)
+      latestArboRef.current = { ...latestArboRef.current, flowModel: next }
+      if (arboSaveTimerRef.current) clearTimeout(arboSaveTimerRef.current)
+      if (immediate) void flushArborescenceSave(latestArboRef.current)
+      else
+        arboSaveTimerRef.current = setTimeout(() => {
+          void flushArborescenceSave(latestArboRef.current)
+        }, 800)
+    },
+    [flushArborescenceSave]
+  )
+
+  const acteursFlux = useMemo(
+    () => acteursDepuisArborescence(arborescenceNodes, entities),
+    [arborescenceNodes, entities]
+  )
+  const simulationFlux = useMemo(() => simuler(acteursFlux, flowModel), [acteursFlux, flowModel])
+  const simulationNeutre = useMemo(
+    () => simuler(acteursFlux, { ...sansAvantages(flowModel), leviers: leviersNeutres(acteursFlux) }),
+    [acteursFlux, flowModel]
   )
 
   const setSimulationAmount = useCallback(
@@ -673,7 +722,11 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
             simulationAmount:
               latestArbo.simulationAmount ??
               latestArboRef.current.simulationAmount,
+            flowModel: latestArbo.flowModel
+              ? normaliserModele(latestArbo.flowModel)
+              : latestArboRef.current.flowModel,
           }
+          setFlowModelState(latestArboRef.current.flowModel)
           arboLoadedFromServerRef.current = true
           setArborescenceVersion((v) => v + 1)
         }
@@ -992,6 +1045,15 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       lastSavedArborescenceAt,
       persistArborescence,
       resetArborescence,
+      flowModel,
+      updateFlowModel,
+      vueFlux,
+      setVueFlux,
+      ficheAssocieId,
+      setFicheAssocieId,
+      acteursFlux,
+      simulationFlux,
+      simulationNeutre,
       isLoadingCompanies,
       isLoadingFiles,
       isLoadingArborescence,
@@ -1039,6 +1101,15 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       lastSavedArborescenceAt,
       persistArborescence,
       resetArborescence,
+      flowModel,
+      updateFlowModel,
+      vueFlux,
+      setVueFlux,
+      ficheAssocieId,
+      setFicheAssocieId,
+      acteursFlux,
+      simulationFlux,
+      simulationNeutre,
       isLoadingCompanies,
       isLoadingFiles,
       isLoadingArborescence,

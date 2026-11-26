@@ -490,6 +490,7 @@ export class CompaniesService {
       nodes: dto.nodes,
       edges: dto.edges,
       simulationAmount: dto.simulationAmount ?? 100000,
+      ...(dto.flowModel ? { flowModel: dto.flowModel } : {}),
       updatedAt: new Date().toISOString(),
     };
 
@@ -601,6 +602,7 @@ export class CompaniesService {
             nodes: parsed.nodes,
             edges: parsed.edges,
             simulationAmount: parsed.simulationAmount ?? 100000,
+            ...(parsed.flowModel ? { flowModel: parsed.flowModel } : {}),
             updatedAt: parsed.updatedAt ?? new Date().toISOString(),
           };
         }
@@ -658,6 +660,7 @@ export class CompaniesService {
       nodes: [...current.nodes, newNode],
       edges: current.edges,
       simulationAmount: current.simulationAmount,
+      flowModel: current.flowModel,
     });
   }
 

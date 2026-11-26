@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useMemo } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -18,6 +18,7 @@ import {
   type Edge,
   type Connection,
   type NodeProps,
+  type NodeChangeset,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
@@ -34,6 +35,7 @@ import {
   Loader2,
   RotateCcw,
   Pencil,
+  Landmark,
 } from 'lucide-react'
 import { useCompany } from '../../context/CompanyContext'
 import type {
@@ -47,6 +49,7 @@ import type {
 } from '../../types/company'
 import { MODELES_STRUCTURE, optionsDeCreation, type ModeleStructure } from '../../data/structureTemplates'
 import { ImpactModele, ModeleGrid, ReglesModele } from './StructureModele'
+import { ETAT_NODE_ID, type TypeFlux } from '../../fiscal/types'
 
 // --- Types React Flow ---
 
@@ -177,6 +180,7 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
     asset: 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0]',
     person: 'bg-purple-100 text-purple-800 border-purple-200',
     client: 'bg-amber-100 text-amber-800 border-amber-200',
+    etat: 'bg-rose-100 text-rose-800 border-rose-200',
   }
 
   const ringClass =
@@ -201,6 +205,8 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
       return <User size={14} className="text-purple-500" />
     if (category === 'client')
       return <Zap size={14} className="text-amber-500" />
+    if (category === 'etat')
+      return <Landmark size={14} className="text-rose-500" />
     return <Building2 size={14} className="text-indigo-500" />
   }
 
@@ -342,7 +348,12 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     persistArborescence,
     resetArborescence,
     apiError,
+    vueFlux,
+    simulationFlux,
+    flowModel,
+    setFicheAssocieId,
   } = useCompany()
+  const vueSimulee = vueFlux === 'simulee'
   const isDark = theme === 'dark'
 
   const selectEntity = useCallback(
@@ -456,9 +467,12 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
             isActive: Boolean(
               linkedEntity && activeEntity?.id === linkedEntity.id
             ),
-            onSelect: linkedEntity
-              ? () => selectEntity(linkedEntity.id)
-              : undefined,
+            onSelect:
+              sn.category === 'person'
+                ? () => setFicheAssocieId(sn.id)
+                : linkedEntity
+                  ? () => selectEntity(linkedEntity.id)
+                  : undefined,
             onEdit:
               sn.id === 'client-input'
                 ? undefined
@@ -472,6 +486,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       isDark,
       openEditNodeModal,
       selectEntity,
+      setFicheAssocieId,
       simulationAmount,
     ]
   )
@@ -535,9 +550,12 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
             isActive: Boolean(
               linkedEntity && activeEntity?.id === linkedEntity.id
             ),
-            onSelect: linkedEntity
-              ? () => selectEntity(linkedEntity.id)
-              : undefined,
+            onSelect:
+              node.data.category === 'person'
+                ? () => setFicheAssocieId(node.id)
+                : linkedEntity
+                  ? () => selectEntity(linkedEntity.id)
+                  : undefined,
             onEdit:
               node.id === 'client-input'
                 ? undefined
@@ -569,6 +587,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     openEditNodeModal,
     selectEntity,
     setEdges,
+    setFicheAssocieId,
     setNodes,
     simulationAmount,
   ])
@@ -642,6 +661,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
 
   const openEdgeModalForEdit = useCallback(
     (_: React.MouseEvent, edge: FlowEdgeType) => {
+      if (edge.id.startsWith('parts-') || edge.id.startsWith('flux-')) return
       setPendingConnection(null)
       setEditingEdgeId(edge.id)
       setEdgeFlowType(edge.data?.flowType || 'Flux')
@@ -948,6 +968,139 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     setEditingNodeId(null)
   }
 
+  // Le bloc « État » n'existe qu'à l'affichage : on garde nous-mêmes ses dimensions mesurées,
+  // sinon React Flow le laisse masqué et n'affiche pas les flèches qui y arrivent.
+  const [etatMesure, setEtatMesure] = useState<{ width: number; height: number } | undefined>()
+  const handleNodesChange = useCallback(
+    (changes: NodeChangeset<ActorNodeType>) => {
+      const etat = changes.getForNode(ETAT_NODE_ID)
+      for (const c of etat) if (c.type === 'dimensions' && c.dimensions) setEtatMesure(c.dimensions)
+      if (etat.length) changes.removeForNode(ETAT_NODE_ID)
+      onNodesChange(changes)
+    },
+    [onNodesChange]
+  )
+
+  // --- Affichage : parts (vue neutre) ou argent qui circule (vue simulée), jamais enregistrés ---
+  const affichage = useMemo(() => {
+    const centre = (id: string, liste: ActorNodeType[]) => {
+      const n = liste.find((x) => x.id === id)
+      return n ? { x: n.position.x + 115, y: n.position.y + 55 } : null
+    }
+    const poignees = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? ['right', 'left'] : ['left', 'right']
+      return dy > 0 ? ['bottom', 'top'] : ['top', 'bottom']
+    }
+
+    if (!vueSimulee) {
+      const partsEdges: FlowEdgeType[] = []
+      for (const [societe, detenteurs] of Object.entries(flowModel.parts)) {
+        for (const [holder, pct] of Object.entries(detenteurs)) {
+          const a = centre(holder, nodes)
+          const b = centre(societe, nodes)
+          if (!a || !b || !(pct > 0)) continue
+          const [sh, th] = poignees(a, b)
+          partsEdges.push({
+            ...buildStyledEdge(`parts-${holder}-${societe}`, holder, societe, sh, th, {
+              flowType: `Détient ${pct.toLocaleString('fr-FR')} %`,
+              color: '#94A3B8',
+              lineStyle: 'dashed',
+              curveType: 'default',
+              animated: false,
+            }),
+            deletable: false,
+            selectable: false,
+          })
+        }
+      }
+      return { nodes, edges: [...edges, ...partsEdges] }
+    }
+
+    // Vue simulée : montants calculés sur les blocs + bloc « État »
+    const r = simulationFlux
+    const maxY = nodes.reduce((m, n) => Math.max(m, n.position.y), 0)
+    const moyX = nodes.length ? nodes.reduce((t, n) => t + n.position.x, 0) / nodes.length : 0
+    const etat: ActorNodeType = {
+      id: ETAT_NODE_ID,
+      type: 'actor',
+      position: { x: moyX, y: maxY + 220 },
+      draggable: false,
+      selectable: false,
+      measured: etatMesure,
+      data: {
+        label: 'État',
+        category: 'etat',
+        badge: 'Impôts',
+        amount: r.totaux.totalPrelevements,
+        subtitle: `IS ${formatCurrency(r.totaux.is)} • IR+PS ${formatCurrency(r.totaux.ir + r.totaux.prelevementsSociaux)} • Cotis. ${formatCurrency(r.totaux.cotisations)}`,
+        isDark,
+      },
+    }
+    const simNodes: ActorNodeType[] = nodes.map((n) => {
+      const soc = r.societes[n.id]
+      const per = r.personnes[n.id]
+      if (n.id === 'client-input')
+        return { ...n, data: { ...n.data, amount: flowModel.chiffreAffaires, subtitle: "Chiffre d'affaires annuel" } }
+      if (soc)
+        return {
+          ...n,
+          data: {
+            ...n.data,
+            amount: soc.tresorerieConservee,
+            subtitle: `Gardé • IS ${formatCurrency(soc.is)}`,
+            tag: soc.dividendesVerses > 0 ? `Versé ${formatCurrency(soc.dividendesVerses)}` : undefined,
+          },
+        }
+      if (per)
+        return {
+          ...n,
+          data: {
+            ...n.data,
+            amount: per.netDisponible,
+            subtitle: 'Net disponible / an',
+            tag: per.besoinNetAnnuel > 0 ? (per.manque > 0 ? 'Besoin non couvert' : 'Besoin couvert ✓') : undefined,
+          },
+        }
+      return n
+    })
+    const tous = [...simNodes, etat]
+    const couleurs: Record<TypeFlux, string> = {
+      ca: '#10B981',
+      salaire: '#8B5CF6',
+      avantage: '#EC4899',
+      prestations: '#3B82F6',
+      loyer: '#F59E0B',
+      dividende: '#6366F1',
+      foncier: '#14B8A6',
+      impot: '#EF4444',
+    }
+    const max = Math.max(1, ...r.flux.map((f) => f.montant))
+    const fluxEdges: FlowEdgeType[] = []
+    for (const f of r.flux) {
+      const a = centre(f.source, tous)
+      const b = centre(f.target, tous)
+      if (!a || !b) continue
+      const [sh, th] = poignees(a, b)
+      const e = buildStyledEdge(f.id, f.source, f.target, sh, th, {
+        flowType: f.label,
+        amount: formatCurrency(f.montant),
+        color: couleurs[f.type],
+        lineStyle: f.type === 'impot' ? 'dashed' : 'solid',
+        curveType: 'default',
+        animated: true,
+      })
+      fluxEdges.push({
+        ...e,
+        deletable: false,
+        selectable: false,
+        style: { ...e.style, strokeWidth: 1.5 + 9 * Math.sqrt(f.montant / max), strokeDasharray: f.type === 'impot' ? '6 6' : undefined },
+      })
+    }
+    return { nodes: tous, edges: fluxEdges }
+  }, [buildStyledEdge, edges, etatMesure, flowModel, isDark, nodes, simulationFlux, vueSimulee])
+
   return (
     <div
       className={`relative flex-1 min-h-[620px] w-full rounded-3xl overflow-hidden border ${isDark
@@ -956,10 +1109,11 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         }`}
     >
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
+        nodes={affichage.nodes}
+        edges={affichage.edges}
         nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
+        nodesConnectable={!vueSimulee}
+        onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeDragStop={handleNodeDragStop}
         onNodesDelete={handleNodesDelete}
@@ -992,6 +1146,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
             if (cat === 'holding') return '#F59E0B'
             if (cat === 'asset') return '#10B981'
             if (cat === 'person') return '#8B5CF6'
+            if (cat === 'etat') return '#EF4444'
             return '#6366F1'
           }}
         />
@@ -1051,8 +1206,9 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
               : 'bg-white/85 border-slate-200 text-slate-600'
               }`}
           >
-            Glissez d&apos;un point bleu à un autre pour créer un flux •
-            Déplacements & blocs sauvegardés sur Nextcloud
+            {vueSimulee
+              ? "Vue simulée : flux annuels calculés • clique sur un associé pour ses avantages"
+              : "Glissez d'un point bleu à un autre pour créer un flux • clique sur un associé pour sa situation"}
           </div>
         </Panel>
       </ReactFlow>

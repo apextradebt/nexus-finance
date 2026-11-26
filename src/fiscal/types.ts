@@ -1,0 +1,139 @@
+/*
+ * Modèle de gestion des flux, enregistré avec l'arborescence dans Nextcloud (champ flowModel).
+ * Les identifiants sont ceux des blocs de l'arborescence (personnes, holdings, sociétés, SCI).
+ */
+
+export interface AvantageChoisi {
+  actif: boolean
+  /** Paramètres propres à l'avantage (coût annuel, nombre de jours, km…). */
+  valeurs?: Record<string, number>
+}
+
+export interface SituationPersonnelle {
+  /** Parts fiscales du foyer (1 = célibataire, 2 = couple, +0,5 par enfant…). */
+  partsFiscales: number
+  /** Revenu net imposable du foyer hors groupe (salaire du conjoint, autres revenus…). */
+  autresRevenus: number
+  /** Net annuel minimum que la personne veut toucher (0 = tout laisser dans les sociétés). */
+  besoinNetAnnuel: number
+  /** Dividendes imposés au barème (abattement 40 %) au lieu du PFU. */
+  optionBareme: boolean
+  /** Société qui peut rémunérer la personne (président / dirigeant). Vide = aucune. */
+  dirigeantDe?: string
+  avantages: Record<string, AvantageChoisi>
+}
+
+export interface ParametresSociete {
+  /** Société opérationnelle autre que la société de base : résultat avant IS (estimation annuelle). */
+  resultatAvantIs?: number
+  /** Charges propres (holding, SCI) : comptable, banque, frais divers. */
+  chargesPropres?: number
+  /** Holding : facture des prestations réelles (management fees) à la société de base. */
+  facturePrestations?: boolean
+  /** Holding : plafond de management fees jugé défendable (€/an HT). */
+  plafondPrestations?: number
+  /** SCI : loyer annuel payé par la société de base. */
+  loyerAnnuel?: number
+  regimeSci?: 'IR' | 'IS'
+  /** SCI à l'IS : amortissement annuel du bien. */
+  amortissement?: number
+}
+
+/** Décisions que l'optimiseur peut ajuster (ou que l'utilisateur règle à la main). */
+export interface Leviers {
+  /** Salaire brut annuel versé par la société dont la personne est dirigeante. */
+  salaires: Record<string, number>
+  /** Management fees annuels HT facturés par chaque holding à la société de base. */
+  prestations: Record<string, number>
+  /** Part du résultat net distribuée en dividendes (0 à 1), par société. */
+  distribution: Record<string, number>
+}
+
+export interface FlowModel {
+  version: 1
+  baseNodeId?: string
+  chiffreAffaires: number
+  chargesExternes: number
+  /** parts[societe][detenteur] = pourcentage (0–100). */
+  parts: Record<string, Record<string, number>>
+  societes: Record<string, ParametresSociete>
+  personnes: Record<string, SituationPersonnelle>
+  leviers: Leviers
+}
+
+export type RoleActeur = 'personne' | 'holding' | 'societe' | 'sci' | 'autre'
+
+export interface ActeurFlux {
+  id: string
+  nom: string
+  role: RoleActeur
+}
+
+export type TypeFlux =
+  | 'ca'
+  | 'salaire'
+  | 'prestations'
+  | 'loyer'
+  | 'dividende'
+  | 'foncier'
+  | 'avantage'
+  | 'impot'
+
+export interface FluxCalcule {
+  id: string
+  source: string
+  target: string
+  type: TypeFlux
+  montant: number
+  label: string
+}
+
+export interface ResultatSociete {
+  id: string
+  nom: string
+  role: RoleActeur
+  produits: number
+  charges: number
+  resultatAvantIs: number
+  is: number
+  dividendesVerses: number
+  tresorerieConservee: number
+}
+
+export interface ResultatPersonne {
+  id: string
+  nom: string
+  salaireNet: number
+  dividendesNets: number
+  revenusFonciersNets: number
+  avantagesValeur: number
+  ir: number
+  prelevementsSociaux: number
+  cotisations: number
+  netDisponible: number
+  besoinNetAnnuel: number
+  manque: number
+}
+
+export interface TotauxSimulation {
+  is: number
+  ir: number
+  prelevementsSociaux: number
+  cotisations: number
+  totalPrelevements: number
+  netEntreprises: number
+  netPersonnes: number
+  netGroupe: number
+  /** Prélèvements / richesse créée (CA − charges externes). */
+  tauxGlobal: number
+}
+
+export interface ResultatSimulation {
+  flux: FluxCalcule[]
+  societes: Record<string, ResultatSociete>
+  personnes: Record<string, ResultatPersonne>
+  totaux: TotauxSimulation
+  alertes: string[]
+}
+
+export const ETAT_NODE_ID = '__etat__'

@@ -4,7 +4,7 @@ export type EntityType = 'Holding' | 'SAS' | 'SCI' | 'SARL' | 'EURL' | 'Compte p
 
 export type TaxRegime = 'IS - Régime Mère-Fille' | 'IS Standard' | 'IR'
 
-export type ActorCategory = 'holding' | 'company' | 'asset' | 'person' | 'client'
+export type ActorCategory = 'holding' | 'company' | 'asset' | 'person' | 'client' | 'etat'
 export type EdgeStyleType = 'solid' | 'dashed' | 'dotted'
 export type EdgeCurveType = 'default' | 'smoothstep' | 'straight'
 

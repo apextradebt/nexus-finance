@@ -6,6 +6,7 @@ import {
   IsIn,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -536,6 +537,15 @@ export class SaveArborescenceDto {
   @IsNumber()
   @Min(0)
   simulationAmount?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Gestion des flux : chiffre d'affaires, parts des associés, situations personnelles, avantages et leviers (format libre géré par l'appli)",
+    type: Object,
+  })
+  @IsOptional()
+  @IsObject()
+  flowModel?: Record<string, unknown>;
 }
 
 export class ArborescenceStateDto extends SaveArborescenceDto {
