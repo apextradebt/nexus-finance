@@ -7,37 +7,58 @@ interface ProjectContextBannerProps {
   theme?: 'light' | 'dark'
 }
 
-export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({ theme = 'light' }) => {
+export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
+  theme = 'light',
+}) => {
   const {
     activeProject,
-    updateProjectDescription,
+    updateProject,
     activeProjectTasks,
     teamMembers,
-    setIsManageMembersOpen
+    setIsManageMembersOpen,
   } = useRoadmap()
 
-  const [currentProjId, setCurrentProjId] = useState(activeProject.id)
+  const [currentProjId, setCurrentProjId] = useState(activeProject?.id ?? '')
   const [isEditingDesc, setIsEditingDesc] = useState(false)
-  const [descText, setDescText] = useState(activeProject.description)
+  const [isEditingTitle, setIsEditingTitle] = useState(false)
+  const [titleText, setTitleText] = useState(activeProject?.name ?? '')
+  const [descText, setDescText] = useState(activeProject?.description ?? '')
 
   const isDark = theme === 'dark'
+
+  if (!activeProject) return null
 
   // Sync state when project changes during render
   if (currentProjId !== activeProject.id) {
     setCurrentProjId(activeProject.id)
+    setTitleText(activeProject.name)
     setDescText(activeProject.description)
     setIsEditingDesc(false)
+    setIsEditingTitle(false)
   }
 
   const handleSaveDesc = () => {
-    updateProjectDescription(activeProject.id, descText)
+    void updateProject(activeProject.id, { description: descText })
     setIsEditingDesc(false)
   }
 
-  // Calculate progress metric: ratio of tasks in "done" column
+  const handleSaveTitle = () => {
+    const trimmed = titleText.trim()
+    if (trimmed && trimmed !== activeProject.name) {
+      void updateProject(activeProject.id, { title: trimmed })
+    } else {
+      setTitleText(activeProject.name)
+    }
+    setIsEditingTitle(false)
+  }
+
+  // Calculate progress metric: ratio of tasks in "done" column (or API progress before board loads)
   const totalTasks = activeProjectTasks.length
   const doneTasks = activeProjectTasks.filter((t) => t.columnId === 'done').length
-  const progressPercent = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0
+  const progressPercent =
+    totalTasks > 0
+      ? Math.round((doneTasks / totalTasks) * 100)
+      : activeProject.progress ?? 0
 
   // Filter team members working on this project
   const assignedMembers = teamMembers.filter((m) =>
@@ -56,7 +77,62 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({ them
         {/* Left: Project Title & Editable Description */}
         <div className="flex-1 max-w-2xl">
           <div className="flex items-center gap-3 mb-2">
-            <h1 className="text-2xl font-bold tracking-tight">{activeProject.name}</h1>
+            {isEditingTitle ? (
+              <div className="flex items-center gap-2 flex-1 max-w-md">
+                <input
+                  type="text"
+                  value={titleText}
+                  onChange={(e) => setTitleText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveTitle()
+                    if (e.key === 'Escape') {
+                      setTitleText(activeProject.name)
+                      setIsEditingTitle(false)
+                    }
+                  }}
+                  className={`flex-1 px-3 py-1 rounded-xl text-xl font-bold border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                    isDark
+                      ? 'bg-slate-800 border-slate-700 text-white'
+                      : 'bg-slate-50 border-slate-200 text-slate-900'
+                  }`}
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveTitle}
+                  className="p-1.5 rounded-lg bg-[#111827] text-white hover:bg-black cursor-pointer"
+                >
+                  <Check size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTitleText(activeProject.name)
+                    setIsEditingTitle(false)
+                  }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <div
+                onClick={() => {
+                  setTitleText(activeProject.name)
+                  setIsEditingTitle(true)
+                }}
+                className="group flex items-center gap-2 cursor-pointer"
+                title="Cliquer pour renommer le projet"
+              >
+                <h1 className="text-2xl font-bold tracking-tight">
+                  {activeProject.name}
+                </h1>
+                <Edit3
+                  size={13}
+                  className="opacity-0 group-hover:opacity-60 text-slate-400 transition-opacity"
+                />
+              </div>
+            )}
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40">
               En cours
             </span>
@@ -101,7 +177,10 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({ them
             </div>
           ) : (
             <div
-              onClick={() => setIsEditingDesc(true)}
+              onClick={() => {
+                setDescText(activeProject.description)
+                setIsEditingDesc(true)
+              }}
               className="group flex items-start gap-2 cursor-pointer mt-1"
               title="Cliquer pour modifier la description"
             >
@@ -111,7 +190,9 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({ them
                 }`}
               >
                 {activeProject.description || (
-                  <span className="italic text-slate-400">Aucune description. Cliquez pour en ajouter une.</span>
+                  <span className="italic text-slate-400">
+                    Aucune description. Cliquez pour en ajouter une.
+                  </span>
                 )}
               </p>
               <Edit3
@@ -182,7 +263,9 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({ them
             {/* Progress bar */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="text-[11px] font-semibold text-slate-400">Progression</span>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  Progression
+                </span>
                 <span className="font-bold text-[#111827] dark:text-white">
                   {progressPercent}%
                 </span>
@@ -200,7 +283,9 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({ them
                 />
               </div>
               <div className="flex items-center justify-between text-[10px] text-slate-400 mt-1">
-                <span>{doneTasks} terminée{doneTasks > 1 ? 's' : ''}</span>
+                <span>
+                  {doneTasks} terminée{doneTasks > 1 ? 's' : ''}
+                </span>
                 <span>{totalTasks} total</span>
               </div>
             </div>

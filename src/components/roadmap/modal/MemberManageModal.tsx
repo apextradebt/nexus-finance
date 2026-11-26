@@ -1,24 +1,41 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Users, Check } from 'lucide-react'
-import { useRoadmap } from '../../context/RoadmapContext'
+import { X, Users, Check, UserPlus } from 'lucide-react'
+import { useRoadmap } from '../../../context/RoadmapContext'
+import type { TeamMember } from '../../../types/roadmap'
 
 interface MemberManageModalProps {
   theme?: 'light' | 'dark'
 }
 
-export const MemberManageModal: React.FC<MemberManageModalProps> = ({ theme = 'light' }) => {
+export const MemberManageModal: React.FC<MemberManageModalProps> = ({
+  theme = 'light',
+}) => {
   const {
     isManageMembersOpen,
     setIsManageMembersOpen,
     activeProject,
     teamMembers,
-    toggleProjectMember
+    toggleProjectMember,
+    updateProject,
   } = useRoadmap()
 
+  const [newUid, setNewUid] = useState('')
   const isDark = theme === 'dark'
 
-  if (!isManageMembersOpen) return null
+  if (!isManageMembersOpen || !activeProject) return null
+
+  const handleAddMemberByUid = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const clean = newUid.trim()
+    if (!clean) return
+    if (!activeProject.teamMemberIds.includes(clean)) {
+      await updateProject(activeProject.id, {
+        members: [...activeProject.teamMemberIds, clean],
+      })
+    }
+    setNewUid('')
+  }
 
   return (
     <AnimatePresence>
@@ -53,15 +70,43 @@ export const MemberManageModal: React.FC<MemberManageModalProps> = ({ theme = 'l
             </button>
           </div>
 
+          {/* Add Nextcloud user by UID */}
+          <form
+            onSubmit={(e) => void handleAddMemberByUid(e)}
+            className="pt-4 flex items-center gap-2"
+          >
+            <input
+              type="text"
+              value={newUid}
+              onChange={(e) => setNewUid(e.target.value)}
+              placeholder="Identifiant Nextcloud (ex: sophie)"
+              className={`flex-1 px-3 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                isDark
+                  ? 'bg-slate-800 border-slate-700 text-white'
+                  : 'bg-slate-50 border-slate-200 text-slate-900'
+              }`}
+            />
+            <button
+              type="submit"
+              disabled={!newUid.trim()}
+              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#111827] text-white text-xs font-semibold hover:bg-black disabled:opacity-40 cursor-pointer"
+            >
+              <UserPlus size={13} />
+              <span>Ajouter</span>
+            </button>
+          </form>
+
           {/* Members List */}
-          <div className="py-4 space-y-2">
-            {teamMembers.map((member) => {
+          <div className="py-4 space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
+            {teamMembers.map((member: TeamMember) => {
               const isAssigned = activeProject.teamMemberIds.includes(member.id)
               return (
                 <button
                   key={member.id}
                   type="button"
-                  onClick={() => toggleProjectMember(activeProject.id, member.id)}
+                  onClick={() =>
+                    void toggleProjectMember(activeProject.id, member.id)
+                  }
                   className={`w-full flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer ${
                     isAssigned
                       ? isDark

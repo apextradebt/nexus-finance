@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Plus, Trash2, BookOpen } from 'lucide-react'
+import { Plus, Trash2, BookOpen, Loader2 } from 'lucide-react'
 import { useRoadmap } from '../../context/RoadmapContext'
 
 interface NotesViewProps {
@@ -7,7 +7,14 @@ interface NotesViewProps {
 }
 
 export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
-  const { activeProjectNotes, createNote, updateNote, deleteNote } = useRoadmap()
+  const {
+    activeProjectNotes,
+    isLoadingNotes,
+    isSavingNote,
+    createNote,
+    updateNote,
+    deleteNote,
+  } = useRoadmap()
 
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(
     activeProjectNotes[0]?.id || null
@@ -20,12 +27,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
   const currentNote =
     activeProjectNotes.find((n) => n.id === selectedNoteId) || activeProjectNotes[0]
 
-  const handleCreateNote = () => {
-    const created = createNote(
+  const handleCreateNote = async () => {
+    const created = await createNote(
       'Nouvelle note technique',
       '# Titre de la section\n\n- Point clé 1\n- Point clé 2\n\n```ts\n// Exemple de code\n```'
     )
-    setSelectedNoteId(created.id)
+    if (created) {
+      setSelectedNoteId(created.id)
+    }
   }
 
   const renderSimpleMarkdown = (content: string) => {
@@ -57,7 +66,9 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
           if (line.startsWith('- [x] ')) {
             return (
               <div key={idx} className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-                <span className="w-3.5 h-3.5 rounded bg-emerald-500 text-white flex items-center justify-center text-[10px]">✓</span>
+                <span className="w-3.5 h-3.5 rounded bg-emerald-500 text-white flex items-center justify-center text-[10px]">
+                  ✓
+                </span>
                 <span>{line.replace('- [x] ', '')}</span>
               </div>
             )
@@ -103,7 +114,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
           </h2>
           <button
             type="button"
-            onClick={handleCreateNote}
+            onClick={() => void handleCreateNote()}
             className="flex items-center gap-1 px-3 py-1 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black transition-colors cursor-pointer"
           >
             <Plus size={12} />
@@ -112,28 +123,34 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
         </div>
 
         <div className="space-y-1.5 overflow-y-auto max-h-[calc(100vh-420px)] pr-1 custom-scrollbar">
-          {activeProjectNotes.map((note) => {
-            const isSelected = note.id === currentNote?.id
-            return (
-              <button
-                key={note.id}
-                type="button"
-                onClick={() => setSelectedNoteId(note.id)}
-                className={`w-full text-left p-3 rounded-2xl transition-all cursor-pointer ${
-                  isSelected
-                    ? isDark
-                      ? 'bg-slate-800 text-white font-medium border border-slate-700'
-                      : 'bg-indigo-50/80 text-indigo-950 font-semibold border border-indigo-100 shadow-xs'
-                    : isDark
-                    ? 'text-slate-400 hover:text-white hover:bg-slate-800/40'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
-              >
-                <p className="text-xs font-semibold truncate">{note.title}</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">{note.updatedAt}</p>
-              </button>
-            )
-          })}
+          {isLoadingNotes && activeProjectNotes.length === 0 ? (
+            <div className="py-8 flex items-center justify-center">
+              <Loader2 size={18} className="animate-spin text-indigo-500" />
+            </div>
+          ) : (
+            activeProjectNotes.map((note) => {
+              const isSelected = note.id === currentNote?.id
+              return (
+                <button
+                  key={note.id}
+                  type="button"
+                  onClick={() => setSelectedNoteId(note.id)}
+                  className={`w-full text-left p-3 rounded-2xl transition-all cursor-pointer ${
+                    isSelected
+                      ? isDark
+                        ? 'bg-slate-800 text-white font-medium border border-slate-700'
+                        : 'bg-indigo-50/80 text-indigo-950 font-semibold border border-indigo-100 shadow-xs'
+                      : isDark
+                      ? 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <p className="text-xs font-semibold truncate">{note.title}</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{note.updatedAt}</p>
+                </button>
+              )
+            })
+          )}
         </div>
       </div>
 
@@ -146,19 +163,30 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
               <input
                 type="text"
                 value={currentNote.title}
-                onChange={(e) => updateNote({ ...currentNote, title: e.target.value })}
+                onChange={(e) =>
+                  updateNote({ ...currentNote, title: e.target.value })
+                }
                 className={`w-full text-base font-bold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none transition-colors ${
                   isDark ? 'text-white' : 'text-slate-900'
                 }`}
               />
-              <span className="text-[10px] text-slate-400">Modifiée : {currentNote.updatedAt}</span>
+              <span className="text-[10px] text-slate-400 inline-flex items-center gap-1.5">
+                <span>
+                  Modifiée : {currentNote.updatedAt}
+                </span>
+                {isSavingNote && (
+                  <Loader2 size={10} className="animate-spin text-indigo-500" />
+                )}
+              </span>
             </div>
 
             {/* Toggle editor / preview & Delete */}
             <div className="flex items-center gap-2">
               <div
                 className={`inline-flex items-center p-0.5 rounded-xl border text-[11px] font-medium ${
-                  isDark ? 'bg-slate-800 border-slate-700' : 'bg-slate-100 border-slate-200'
+                  isDark
+                    ? 'bg-slate-800 border-slate-700'
+                    : 'bg-slate-100 border-slate-200'
                 }`}
               >
                 <button
@@ -187,7 +215,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
 
               <button
                 type="button"
-                onClick={() => deleteNote(currentNote.id)}
+                onClick={() => void deleteNote(currentNote.id)}
                 title="Supprimer cette note"
                 className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors cursor-pointer"
               >
@@ -201,7 +229,9 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
             {activeTab === 'editor' ? (
               <textarea
                 value={currentNote.content}
-                onChange={(e) => updateNote({ ...currentNote, content: e.target.value })}
+                onChange={(e) =>
+                  updateNote({ ...currentNote, content: e.target.value })
+                }
                 placeholder="Rédigez ici en Markdown (# Titres, - Listes, [x] Checklists, ``` code)..."
                 className={`w-full h-[calc(100vh-450px)] p-4 rounded-2xl text-xs font-mono leading-relaxed border focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none ${
                   isDark
@@ -224,15 +254,24 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-400">
-          <BookOpen size={40} className="mb-2 opacity-40" />
-          <p className="text-sm font-semibold">Aucune note sélectionnée</p>
-          <button
-            type="button"
-            onClick={handleCreateNote}
-            className="mt-3 px-4 py-2 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black cursor-pointer"
-          >
-            Créer la première note
-          </button>
+          {isLoadingNotes ? (
+            <>
+              <Loader2 size={30} className="animate-spin text-indigo-500 mb-2" />
+              <p className="text-xs">Chargement des notes Markdown...</p>
+            </>
+          ) : (
+            <>
+              <BookOpen size={40} className="mb-2 opacity-40" />
+              <p className="text-sm font-semibold">Aucune note sélectionnée</p>
+              <button
+                type="button"
+                onClick={() => void handleCreateNote()}
+                className="mt-3 px-4 py-2 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black cursor-pointer"
+              >
+                Créer la première note
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

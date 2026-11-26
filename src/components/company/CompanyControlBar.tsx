@@ -1,6 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, ChevronDown, Check, Building2, Shield, FileText, Network, Landmark } from 'lucide-react'
+import {
+  Plus,
+  ChevronDown,
+  Check,
+  Building2,
+  Shield,
+  FileText,
+  Network,
+  Landmark,
+  Loader2,
+  Trash2,
+} from 'lucide-react'
 import { useCompany } from '../../context/CompanyContext'
 import type { UserRole } from '../../types/company'
 
@@ -11,7 +22,7 @@ interface CompanyControlBarProps {
 
 export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
   theme = 'light',
-  onContextAction
+  onContextAction,
 }) => {
   const {
     activeTab,
@@ -19,10 +30,12 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
     entities,
     activeEntity,
     setActiveEntityId,
+    deleteEntity,
+    isLoadingCompanies,
     setIsNewEntityModalOpen,
     setIsNewRuleModalOpen,
     userRole,
-    setUserRole
+    setUserRole,
   } = useCompany()
 
   const [isEntityDropdownOpen, setIsEntityDropdownOpen] = useState(false)
@@ -34,10 +47,16 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (entityDropdownRef.current && !entityDropdownRef.current.contains(e.target as Node)) {
+      if (
+        entityDropdownRef.current &&
+        !entityDropdownRef.current.contains(e.target as Node)
+      ) {
         setIsEntityDropdownOpen(false)
       }
-      if (roleDropdownRef.current && !roleDropdownRef.current.contains(e.target as Node)) {
+      if (
+        roleDropdownRef.current &&
+        !roleDropdownRef.current.contains(e.target as Node)
+      ) {
         setIsRoleDropdownOpen(false)
       }
     }
@@ -53,20 +72,34 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
     if (activeTab === 'schemas') {
       setIsNewRuleModalOpen(true)
     } else if (activeTab === 'files') {
-      // Trigger file selector event
       const fileInput = document.getElementById('company-file-input')
       fileInput?.click()
     } else if (activeTab === 'arborescence') {
-      // Focus simulator amount
-      const simInput = document.getElementById('simulation-amount-input')
-      simInput?.focus()
+      const addBtn = document.getElementById('arborescence-add-actor-btn')
+      addBtn?.click()
     }
   }
 
-  const tabs: { id: 'schemas' | 'files' | 'arborescence'; label: string; icon: React.ReactNode }[] = [
-    { id: 'schemas', label: 'Schémas', icon: <Landmark size={14} className="opacity-70" /> },
-    { id: 'files', label: 'Files', icon: <FileText size={14} className="opacity-70" /> },
-    { id: 'arborescence', label: 'Arborescence', icon: <Network size={14} className="opacity-70" /> }
+  const tabs: {
+    id: 'schemas' | 'files' | 'arborescence'
+    label: string
+    icon: React.ReactNode
+  }[] = [
+    {
+      id: 'schemas',
+      label: 'Schémas',
+      icon: <Landmark size={14} className="opacity-70" />,
+    },
+    {
+      id: 'files',
+      label: 'Files',
+      icon: <FileText size={14} className="opacity-70" />,
+    },
+    {
+      id: 'arborescence',
+      label: 'Arborescence',
+      icon: <Network size={14} className="opacity-70" />,
+    },
   ]
 
   return (
@@ -95,8 +128,8 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
                 isActive
                   ? 'bg-[#111827] text-white shadow-sm font-semibold'
                   : isDark
-                  ? 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
-                  : 'text-[#4B5563] hover:text-[#111827] hover:bg-slate-100/70'
+                    ? 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                    : 'text-[#4B5563] hover:text-[#111827] hover:bg-slate-100/70'
               }`}
             >
               {tab.icon}
@@ -117,13 +150,27 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
               userRole === 'COLLABORATEUR'
                 ? 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300'
                 : isDark
-                ? 'bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800'
-                : 'bg-slate-100/80 border-slate-200 text-slate-600 hover:bg-slate-200/60'
+                  ? 'bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800'
+                  : 'bg-slate-100/80 border-slate-200 text-slate-600 hover:bg-slate-200/60'
             }`}
             title="Sélecteur de rôle pour démonstration"
           >
-            <Shield size={12} className={userRole === 'COLLABORATEUR' ? 'text-rose-500' : 'text-emerald-500'} />
-            <span>Vue : {userRole === 'GERANT' ? 'Gérant' : userRole === 'ADMIN' ? 'Admin' : 'Collaborateur'}</span>
+            <Shield
+              size={12}
+              className={
+                userRole === 'COLLABORATEUR'
+                  ? 'text-rose-500'
+                  : 'text-emerald-500'
+              }
+            />
+            <span>
+              Vue :{' '}
+              {userRole === 'GERANT'
+                ? 'Gérant'
+                : userRole === 'ADMIN'
+                  ? 'Admin'
+                  : 'Collaborateur'}
+            </span>
             <ChevronDown size={12} className="opacity-60" />
           </button>
 
@@ -142,24 +189,32 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
                 <div className="px-2.5 py-1 text-[10px] uppercase font-semibold text-slate-400">
                   Rôle Démonstration
                 </div>
-                {(['GERANT', 'ADMIN', 'COLLABORATEUR'] as UserRole[]).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      setUserRole(r)
-                      setIsRoleDropdownOpen(false)
-                    }}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs text-left cursor-pointer transition-colors ${
-                      userRole === r
-                        ? 'bg-indigo-50 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 font-semibold'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <span>{r === 'GERANT' ? 'Gérant (Accès complet)' : r === 'ADMIN' ? 'Admin (Accès complet)' : 'Collaborateur (Restreint)'}</span>
-                    {userRole === r && <Check size={12} />}
-                  </button>
-                ))}
+                {(['GERANT', 'ADMIN', 'COLLABORATEUR'] as UserRole[]).map(
+                  (r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => {
+                        setUserRole(r)
+                        setIsRoleDropdownOpen(false)
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs text-left cursor-pointer transition-colors ${
+                        userRole === r
+                          ? 'bg-indigo-50 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 font-semibold'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <span>
+                        {r === 'GERANT'
+                          ? 'Gérant (Accès complet)'
+                          : r === 'ADMIN'
+                            ? 'Admin (Accès complet)'
+                            : 'Collaborateur (Restreint)'}
+                      </span>
+                      {userRole === r && <Check size={12} />}
+                    </button>
+                  )
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -178,8 +233,14 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
                 : 'bg-white/95 border border-slate-200/70 text-[#1E293B] hover:bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)]'
             }`}
           >
-            <Building2 size={15} className="text-indigo-500 flex-shrink-0" />
-            <span className="max-w-[180px] truncate font-semibold">{activeEntity.name}</span>
+            {isLoadingCompanies ? (
+              <Loader2 size={14} className="animate-spin text-indigo-500" />
+            ) : (
+              <Building2 size={15} className="text-indigo-500 flex-shrink-0" />
+            )}
+            <span className="max-w-[180px] truncate font-semibold">
+              {activeEntity.name}
+            </span>
             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-mono">
               {activeEntity.type}
             </span>
@@ -199,49 +260,92 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 6, scale: 0.96 }}
                 transition={{ duration: 0.15 }}
-                className={`absolute right-0 mt-2 w-72 rounded-3xl p-2 z-50 backdrop-blur-xl shadow-2xl ${
+                className={`absolute right-0 mt-2 w-80 rounded-3xl p-2 z-50 backdrop-blur-xl shadow-2xl ${
                   isDark
                     ? 'bg-slate-900/95 border border-slate-700/70 text-slate-100 shadow-[0_12px_40px_rgba(0,0,0,0.6)]'
                     : 'bg-white/95 border border-slate-100 text-slate-800 shadow-[0_12px_40px_rgba(0,0,0,0.12)]'
                 }`}
               >
-                <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Structures du Groupe
+                <div className="px-3 py-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span>Structures du Groupe</span>
+                  <span className="text-[10px] font-mono text-emerald-500 normal-case">
+                    Nextcloud WebDAV
+                  </span>
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1 max-h-64 overflow-y-auto custom-scrollbar">
                   {entities.map((entity) => {
                     const isCurrent = entity.id === activeEntity.id
                     return (
-                      <button
+                      <div
                         key={entity.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveEntityId(entity.id)
-                          setIsEntityDropdownOpen(false)
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-2xl text-[13px] text-left transition-colors cursor-pointer ${
+                        className={`group flex items-center justify-between px-3 py-2 rounded-2xl text-[13px] transition-colors ${
                           isCurrent
                             ? isDark
                               ? 'bg-slate-800 text-white font-medium'
                               : 'bg-slate-100 text-[#111827] font-semibold'
                             : isDark
-                            ? 'text-slate-300 hover:bg-slate-800/60'
-                            : 'text-slate-600 hover:bg-slate-50'
+                              ? 'text-slate-300 hover:bg-slate-800/60'
+                              : 'text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        <div className="flex items-center gap-2 truncate">
-                          <span className={`w-2 h-2 rounded-full ${entity.type === 'Holding' ? 'bg-amber-400' : 'bg-indigo-400'}`} />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveEntityId(entity.id)
+                            setIsEntityDropdownOpen(false)
+                          }}
+                          className="flex-1 flex items-center gap-2 truncate text-left cursor-pointer"
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                              entity.type === 'Holding'
+                                ? 'bg-amber-400'
+                                : entity.type === 'SCI'
+                                  ? 'bg-emerald-400'
+                                  : 'bg-indigo-400'
+                            }`}
+                          />
                           <span className="truncate">{entity.name}</span>
-                          <span className="text-[10px] text-slate-400">({entity.type})</span>
+                          <span className="text-[10px] text-slate-400">
+                            ({entity.type})
+                          </span>
+                        </button>
+
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          {isCurrent && (
+                            <Check size={14} className="text-emerald-500" />
+                          )}
+                          {entities.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (
+                                  window.confirm(
+                                    `Supprimer "${entity.name}" et son dossier Nextcloud ?`
+                                  )
+                                ) {
+                                  void deleteEntity(entity.id)
+                                }
+                              }}
+                              title="Supprimer cette société"
+                              className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all cursor-pointer"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
                         </div>
-                        {isCurrent && <Check size={14} className="text-emerald-500 flex-shrink-0" />}
-                      </button>
+                      </div>
                     )
                   })}
                 </div>
 
-                <div className={`mt-2 pt-2 border-t ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
+                <div
+                  className={`mt-2 pt-2 border-t ${
+                    isDark ? 'border-slate-800' : 'border-slate-100'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -267,10 +371,10 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
           whileTap={{ scale: 0.94 }}
           title={
             activeTab === 'schemas'
-              ? 'Ajouter une règle d entreprise'
+              ? "Ajouter une règle d'entreprise"
               : activeTab === 'files'
-              ? 'Importer un justificatif ou une facture'
-              : 'Créer un flux monétaire'
+                ? 'Importer un justificatif ou une facture'
+                : "Ajouter un acteur à l'arborescence"
           }
           className="flex items-center justify-center w-10 h-10 rounded-full bg-[#111827] text-white shadow-md hover:bg-black transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/40"
         >

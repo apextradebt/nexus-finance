@@ -1,0 +1,343 @@
+import type { FlowModel } from '../fiscal/types'
+import { API_BASE_URL } from './roadmapApi'
+import type {
+  ArborescenceEdge,
+  ArborescenceNode,
+  CompanyDocument,
+  CompanyRule,
+  EntityType,
+  RevolutTransaction,
+} from '../types/company'
+
+export class CompanyApiError extends Error {
+  readonly status: number
+  readonly details: unknown
+
+  constructor(message: string, status: number, details?: unknown) {
+    super(message)
+    this.name = 'CompanyApiError'
+    this.status = status
+    this.details = details
+  }
+}
+
+export interface ApiCompany {
+  id: string
+  name: string
+  type: EntityType
+  manager: string
+  capital: number
+  taxRegime: string
+  revolutIban: string
+  revolutBalance: number
+  taxRate: number
+  parentEntityId?: string
+  description?: string
+  folderPath: string
+  rules: CompanyRule[]
+  transactions: RevolutTransaction[]
+}
+
+export interface CreateCompanyPayload {
+  name: string
+  type: EntityType
+  manager?: string
+  capital?: number
+  taxRegime?: string
+  revolutIban?: string
+  revolutBalance?: number
+  taxRate?: number
+  parentEntityId?: string
+  description?: string
+}
+
+export type UpdateCompanyPayload = Partial<CreateCompanyPayload>
+
+export interface CreateCompanyRulePayload {
+  title: string
+  category: 'legal' | 'custom'
+  type: string
+  value: string
+  active?: boolean
+  description?: string
+}
+
+export type UpdateCompanyRulePayload = Partial<CreateCompanyRulePayload>
+
+export interface UpdateCompanyFileMetaPayload {
+  category?: CompanyDocument['category']
+  amountTTC?: number
+  date?: string
+  revolutMatched?: boolean
+  matchedTransactionId?: string
+}
+
+export interface ApiArborescenceState {
+  nodes: ArborescenceNode[]
+  edges: ArborescenceEdge[]
+  simulationAmount?: number
+  flowModel?: Partial<FlowModel>
+  updatedAt?: string
+}
+
+async function requestCompanyJson<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<T> {
+  const isFormData = init.body instanceof FormData
+  const headers: Record<string, string> = {
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(init.headers as Record<string, string> | undefined),
+  }
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+    })
+  } catch (err) {
+    throw new CompanyApiError(
+      'Serveur API inaccessible (http://localhost:3001/api). Vérifiez que nexus-erp-api est démarré.',
+      0,
+      err
+    )
+  }
+
+  if (!response.ok) {
+    let errorBody: unknown = null
+    try {
+      errorBody = await response.json()
+    } catch {
+      errorBody = await response.text().catch(() => null)
+    }
+
+    const message =
+      typeof errorBody === 'object' &&
+      errorBody !== null &&
+      'message' in errorBody
+        ? Array.isArray((errorBody as { message: unknown }).message)
+          ? (errorBody as { message: string[] }).message.join(', ')
+          : String((errorBody as { message: unknown }).message)
+        : `Erreur API (${response.status})`
+
+    throw new CompanyApiError(message, response.status, errorBody)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  return (await response.json()) as T
+}
+
+export const companyApi = {
+  // 1. Sociétés (WebDAV /NEXUS-ERP/Companies)
+  fetchCompanies(): Promise<ApiCompany[]> {
+    return requestCompanyJson<ApiCompany[]>('/companies')
+  },
+
+  createCompany(payload: CreateCompanyPayload): Promise<ApiCompany> {
+    return requestCompanyJson<ApiCompany>('/companies', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updateCompany(
+    companyId: string,
+    payload: UpdateCompanyPayload
+  ): Promise<ApiCompany> {
+    return requestCompanyJson<ApiCompany>(
+      `/companies/${encodeURIComponent(companyId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    )
+  },
+
+  deleteCompany(companyId: string): Promise<{ deleted: boolean; id: string }> {
+    return requestCompanyJson(`/companies/${encodeURIComponent(companyId)}`, {
+      method: 'DELETE',
+    })
+  },
+
+  // 2. Règles d'entreprise
+  addRule(
+    companyId: string,
+    payload: CreateCompanyRulePayload
+  ): Promise<CompanyRule> {
+    return requestCompanyJson<CompanyRule>(
+      `/companies/${encodeURIComponent(companyId)}/rules`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    )
+  },
+
+  updateRule(
+    companyId: string,
+    ruleId: string,
+    payload: UpdateCompanyRulePayload
+  ): Promise<CompanyRule> {
+    return requestCompanyJson<CompanyRule>(
+      `/companies/${encodeURIComponent(companyId)}/rules/${encodeURIComponent(ruleId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    )
+  },
+
+  deleteRule(
+    companyId: string,
+    ruleId: string
+  ): Promise<{ deleted: boolean; ruleId: string }> {
+    return requestCompanyJson(
+      `/companies/${encodeURIComponent(companyId)}/rules/${encodeURIComponent(ruleId)}`,
+      {
+        method: 'DELETE',
+      }
+    )
+  },
+
+  // 3. Documents & Factures par société (WebDAV)
+  fetchCompanyFiles(companyId: string): Promise<CompanyDocument[]> {
+    return requestCompanyJson<CompanyDocument[]>(
+      `/companies/${encodeURIComponent(companyId)}/files`
+    )
+  },
+
+  uploadCompanyFiles(
+    companyId: string,
+    files: FileList | File[],
+    onProgress?: (percent: number) => void
+  ): Promise<CompanyDocument[]> {
+    const formData = new FormData()
+    Array.from(files).forEach((file) => {
+      formData.append('files', file)
+    })
+
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open(
+        'POST',
+        `${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/files/upload`
+      )
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          const pct = Math.min(99, Math.round((event.loaded / event.total) * 100))
+          onProgress(pct)
+        }
+      }
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.(100)
+          try {
+            resolve(JSON.parse(xhr.responseText) as CompanyDocument[])
+          } catch {
+            resolve([])
+          }
+        } else {
+          let message = `Erreur lors de l'import (${xhr.status})`
+          try {
+            const body = JSON.parse(xhr.responseText) as {
+              message?: string | string[]
+            }
+            if (body?.message) {
+              message = Array.isArray(body.message)
+                ? body.message.join(', ')
+                : body.message
+            }
+          } catch {
+            // keep default message
+          }
+          reject(new CompanyApiError(message, xhr.status))
+        }
+      }
+
+      xhr.onerror = () => {
+        reject(
+          new CompanyApiError(
+            "Erreur réseau lors de l'envoi des fichiers vers le serveur.",
+            0
+          )
+        )
+      }
+
+      xhr.send(formData)
+    })
+  },
+
+  updateCompanyFileMeta(
+    companyId: string,
+    filename: string,
+    payload: UpdateCompanyFileMetaPayload
+  ): Promise<CompanyDocument> {
+    return requestCompanyJson<CompanyDocument>(
+      `/companies/${encodeURIComponent(companyId)}/files/${encodeURIComponent(filename)}/meta`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    )
+  },
+
+  getCompanyFileDownloadUrl(companyId: string, filename: string): string {
+    return `${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/files/${encodeURIComponent(filename)}/download`
+  },
+
+  async downloadCompanyFile(companyId: string, filename: string): Promise<void> {
+    const url = this.getCompanyFileDownloadUrl(companyId, filename)
+    const response = await fetch(url)
+    if (!response.ok) {
+      throw new CompanyApiError(
+        `Échec du téléchargement de ${filename}`,
+        response.status
+      )
+    }
+
+    const blob = await response.blob()
+    const blobUrl = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = blobUrl
+    anchor.download = filename
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(blobUrl)
+  },
+
+  deleteCompanyFile(
+    companyId: string,
+    filename: string
+  ): Promise<{ deleted: boolean; filename: string }> {
+    return requestCompanyJson(
+      `/companies/${encodeURIComponent(companyId)}/files/${encodeURIComponent(filename)}`,
+      {
+        method: 'DELETE',
+      }
+    )
+  },
+
+  // 4. Arborescence du groupe (Blocs & Liaisons sauvegardés sur Nextcloud)
+  fetchArborescence(): Promise<ApiArborescenceState> {
+    return requestCompanyJson<ApiArborescenceState>('/companies/arborescence')
+  },
+
+  saveArborescence(payload: {
+    nodes: ArborescenceNode[]
+    edges: ArborescenceEdge[]
+    simulationAmount?: number
+    flowModel?: FlowModel
+  }): Promise<ApiArborescenceState> {
+    return requestCompanyJson<ApiArborescenceState>('/companies/arborescence', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+}

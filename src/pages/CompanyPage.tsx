@@ -5,7 +5,7 @@ import { LeftSidebarDock } from '../components/navigation/sidebar'
 import { CompanyProvider } from '../context/CompanyContext'
 import { CompanyView } from '../components/company'
 
-const NAV_ITEMS = ['Home', 'Graph', 'Roadmap', 'Company']
+const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
 
 interface CompanyPageProps {
   onNavigateHome?: () => void
@@ -17,7 +17,7 @@ interface CompanyPageProps {
  * Keeps strict spatial HUD visual architecture, background and navbars.
  */
 export const CompanyPage: React.FC<CompanyPageProps> = ({ onNavigateHome }) => {
-  const [activeNav, setActiveNav] = useState(3) // 3 = 'Company'
+  const [activeNav, setActiveNav] = useState(2) // 2 = 'Company'
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
 
   const handleNavSelect = (index: number) => {

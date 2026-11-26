@@ -1,5 +1,4 @@
 import React from 'react'
-import { ActionPillButton } from './ActionPillButton'
 import { CenterNavDock } from './CenterNavDock'
 
 interface TopNavBarProps {
@@ -22,15 +21,13 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
   theme = 'light',
 }) => {
   return (
-    <div className="flex items-center justify-between px-6 py-4">
-      <ActionPillButton label="Simulation" arrowPosition="left" theme={theme} />
+    <div className="flex mx-auto items-center justify-between px-6 py-4">
       <CenterNavDock
         items={navItems}
         activeIndex={activeNavIndex}
         onSelect={onNavSelect}
         theme={theme}
       />
-      <ActionPillButton label="New Quote" arrowPosition="right" theme={theme} />
     </div>
   )
 }

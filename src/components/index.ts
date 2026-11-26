@@ -3,12 +3,10 @@ export { SpatialBackground } from './layout/SpatialBackground'
 export { HudViewportFrame } from './layout/HudViewportFrame'
 
 // Navigation — Top
-export { ActionPillButton } from './navigation/top/ActionPillButton'
 export { CenterNavDock } from './navigation/top/CenterNavDock'
 export { TopNavBar } from './navigation/top/TopNavBar'
 
 // Navigation — Sidebar
-export { HomeNavButton } from './navigation/sidebar/HomeNavButton'
 export { UserAvatarBadge } from './navigation/sidebar/UserAvatarBadge'
 export { NotificationBellButton } from './navigation/sidebar/NotificationBellButton'
 export { ProfileAndAlertsStack } from './navigation/sidebar/ProfileAndAlertsStack'

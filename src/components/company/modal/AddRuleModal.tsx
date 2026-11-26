@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Scale } from 'lucide-react'
-import { useCompany } from '../../context/CompanyContext'
+import { useCompany } from '../../../context/CompanyContext'
 
 interface AddRuleModalProps {
   theme?: 'light' | 'dark'
@@ -15,18 +15,29 @@ export const AddRuleModal: React.FC<AddRuleModalProps> = ({ theme = 'light' }) =
   const [type, setType] = useState('Convention intra-groupe')
   const [value, setValue] = useState('10%')
   const [description, setDescription] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const isDark = theme === 'dark'
 
   if (!isNewRuleModalOpen) return null
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim()) return
-    addRule(title.trim(), category, type.trim(), value.trim(), description.trim())
-    setTitle('')
-    setDescription('')
-    setIsNewRuleModalOpen(false)
+    if (!title.trim() || isSubmitting) return
+    setIsSubmitting(true)
+    const created = await addRule(
+      title.trim(),
+      category,
+      type.trim(),
+      value.trim(),
+      description.trim()
+    )
+    setIsSubmitting(false)
+    if (created) {
+      setTitle('')
+      setDescription('')
+      setIsNewRuleModalOpen(false)
+    }
   }
 
   return (
@@ -171,10 +182,10 @@ export const AddRuleModal: React.FC<AddRuleModalProps> = ({ theme = 'light' }) =
               </button>
               <button
                 type="submit"
-                disabled={!title.trim()}
+                disabled={!title.trim() || isSubmitting}
                 className="px-5 py-2 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black disabled:opacity-40 shadow-md cursor-pointer"
               >
-                Enregistrer la règle
+                {isSubmitting ? 'Enregistrement...' : 'Enregistrer la règle'}
               </button>
             </div>
           </form>
