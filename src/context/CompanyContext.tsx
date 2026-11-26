@@ -365,6 +365,9 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isNewRuleModalOpen, setIsNewRuleModalOpen] = useState(false)
 
   const arboSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Vrai seulement une fois l'arborescence lue sur Nextcloud : avant, l'écran montre
+  // le schéma d'exemple, qui ne doit jamais écraser la version enregistrée.
+  const arboLoadedFromServerRef = useRef(false)
   const latestArboRef = useRef<{
     nodes: ArborescenceNode[]
     edges: ArborescenceEdge[]
@@ -440,6 +443,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
         edges: apiArbo.edges,
         simulationAmount: simAmt,
       }
+      arboLoadedFromServerRef.current = true
       setArborescenceVersion((v) => v + 1)
     } catch (err) {
       const msg = getErrorMessage(
@@ -531,6 +535,13 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       edges: ArborescenceEdge[]
       simulationAmount: number
     }) => {
+      if (!arboLoadedFromServerRef.current) {
+        pushToast(
+          'error',
+          "Arborescence non chargée depuis Nextcloud : modification non enregistrée. Rechargez la page."
+        )
+        return
+      }
       setIsSavingArborescence(true)
       try {
         const saved = await companyApi.saveArborescence(payload)
@@ -663,6 +674,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
               latestArbo.simulationAmount ??
               latestArboRef.current.simulationAmount,
           }
+          arboLoadedFromServerRef.current = true
           setArborescenceVersion((v) => v + 1)
         }
 
