@@ -12,7 +12,7 @@ describe('TasksService', () => {
       deckPut: jest.fn(),
       deckDelete: jest.fn(),
       ensureBoardAclMember: jest.fn().mockResolvedValue(undefined),
-      getUsername: jest.fn().mockReturnValue('nextcloud'),
+      getUser: jest.fn().mockReturnValue('nextcloud'),
     };
     service = new TasksService(nextcloudMock as NextcloudHttpService);
   });
@@ -70,6 +70,7 @@ describe('TasksService', () => {
               description: 'Desc initiale',
               stackId: 10,
               type: 'plain',
+              owner: { uid: 'alice', displayname: 'Alice', primaryKey: 'alice' },
               order: 2,
               duedate: null,
               owner: { uid: 'nextcloud', displayname: 'Admin', primaryKey: 'nextcloud' },
@@ -87,6 +88,7 @@ describe('TasksService', () => {
         description: 'Nouvelle desc',
         stackId: 10,
         type: 'plain',
+        owner: { uid: 'alice', displayname: 'Alice', primaryKey: 'alice' },
         order: 2,
         duedate: null,
         labels: [],
@@ -116,7 +118,11 @@ describe('TasksService', () => {
         title: 'Titre initial',
         description: 'Nouvelle desc',
         type: 'plain',
+<<<<<<< HEAD
         owner: 'nextcloud',
+=======
+        owner: 'alice',
+>>>>>>> fba03b52d9a4cedb33297afbdbc55abdd8e1c9c8
         order: 2,
         duedate: null,
       },

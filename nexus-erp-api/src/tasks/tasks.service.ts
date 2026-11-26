@@ -20,7 +20,7 @@ import {
 export class TasksService {
   private readonly logger = new Logger(TasksService.name);
 
-  constructor(private readonly nextcloud: NextcloudHttpService) {}
+  constructor(private readonly nextcloud: NextcloudHttpService) { }
 
   async getBoard(projectId: number): Promise<ProjectBoardDto> {
     const [board, stacks] = await Promise.all([
@@ -121,41 +121,50 @@ export class TasksService {
     const existingCard = await this.findCardInBoard(projectId, taskId);
     const currentStackId = existingCard.stackId;
 
-    const owner =
-      typeof existingCard.owner === 'string'
-        ? existingCard.owner
-        : (existingCard.owner?.uid ?? this.nextcloud.getUsername());
+    const mergedTitle =
+      dto.title !== undefined && dto.title.trim()
+        ? dto.title.trim()
+        : currentCard.title;
+    const mergedDescription =
+      dto.description !== undefined
+        ? dto.description
+        : (currentCard.description ?? '');
+    const mergedDuedate =
+      dto.duedate !== undefined ? dto.duedate : (currentCard.duedate ?? null);
+    const mergedOrder =
+      dto.order !== undefined ? dto.order : (currentCard.order ?? 0);
+    const mergedOwner =
+      typeof currentCard.owner === 'string' && currentCard.owner.trim()
+        ? currentCard.owner.trim()
+        : typeof currentCard.owner === 'object' && currentCard.owner?.uid
+          ? currentCard.owner.uid
+          : this.nextcloud.getUser();
 
-    const mergedOrder = dto.order ?? existingCard.order;
-
-    const updatedCard = await this.nextcloud.deckPut<DeckCard>(
+    let updatedCard = await this.nextcloud.deckPut<DeckCard>(
       `/boards/${projectId}/stacks/${currentStackId}/cards/${taskId}`,
       {
-        title:
-          dto.title !== undefined && dto.title.trim()
-            ? dto.title.trim()
-            : existingCard.title,
-        description: dto.description ?? existingCard.description ?? '',
-        type: 'plain',
-        owner,
+        title: mergedTitle,
+        description: mergedDescription,
+        type: currentCard.type || 'plain',
+        owner: mergedOwner,
         order: mergedOrder,
-        duedate:
-          dto.duedate !== undefined
-            ? dto.duedate
-            : (existingCard.duedate ?? null),
+        duedate: mergedDuedate,
       },
     );
 
-    let effectiveStackId = currentStackId;
-    if (dto.stackId !== undefined && dto.stackId !== currentStackId) {
+    if (targetStackId !== currentStackId) {
       await this.nextcloud.deckPut(
         `/boards/${projectId}/stacks/${currentStackId}/cards/${taskId}/reorder`,
         {
           order: mergedOrder,
-          stackId: dto.stackId,
+          stackId: targetStackId,
         },
       );
-      effectiveStackId = dto.stackId;
+      updatedCard = await this.nextcloud
+        .deckGet<DeckCard>(
+          `/boards/${projectId}/stacks/${targetStackId}/cards/${taskId}`,
+        )
+        .catch(() => ({ ...updatedCard, stackId: targetStackId }));
     }
 
     if (dto.assignedUsers !== undefined) {

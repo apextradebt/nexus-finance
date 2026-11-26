@@ -46,6 +46,7 @@ async function bootstrap() {
     .addTag('Tasks & Tags')
     .addTag('Files (WebDAV)')
     .addTag('Notes (WebDAV Markdown)')
+    .addTag('Companies & Arborescence (WebDAV)')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
