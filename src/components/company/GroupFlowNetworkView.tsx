@@ -246,7 +246,7 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
       <div className="flex items-center justify-between gap-2 mb-1">
         <div className="flex items-center gap-1.5 min-w-0">
           {renderIcon()}
-          <h4 className="text-xs font-bold truncate">{label}</h4>
+          <h4 className="text-xs font-bold leading-tight break-words line-clamp-2" title={label}>{label}</h4>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           {onEdit && (
@@ -280,7 +280,7 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
 
       {(subtitle || tag) && (
         <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-1.5 mt-1.5">
-          <span className="truncate">{subtitle}</span>
+          <span className="min-w-0 break-words line-clamp-2" title={subtitle}>{subtitle}</span>
           {tag && (
             <span className="text-indigo-500 dark:text-indigo-400 font-semibold shrink-0">
               {tag}
@@ -1101,7 +1101,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
 
   return (
     <div
-      className={`relative flex-1 min-h-[620px] w-full rounded-3xl overflow-hidden border ${isDark
+      className={`relative flex-1 min-h-[460px] lg:min-h-0 h-full w-full rounded-3xl overflow-hidden border ${isDark
         ? 'bg-slate-950 border-slate-800'
         : 'bg-slate-50 border-slate-200'
         }`}
@@ -1139,6 +1139,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         <MiniMap
           pannable
           zoomable
+          style={{ marginBottom: 28, width: 160, height: 110 }}
           nodeColor={(node) => {
             const cat = (node.data as ActorNodeData)?.category
             if (cat === 'holding') return '#F59E0B'
@@ -1186,9 +1187,9 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
           </button>
         </Panel>
 
-        <Panel position="top-left">
+        <Panel position="top-left" className="hidden xl:block max-w-[calc(100%-380px)] min-w-[240px]">
           <div
-            className={`px-3 py-1.5 rounded-xl text-[11px] font-medium border backdrop-blur-md ${isDark
+            className={`px-3 py-1.5 rounded-xl text-[11px] leading-snug font-medium border backdrop-blur-md ${isDark
               ? 'bg-slate-900/80 border-slate-700 text-slate-300'
               : 'bg-white/85 border-slate-200 text-slate-600'
               }`}

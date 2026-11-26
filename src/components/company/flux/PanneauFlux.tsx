@@ -347,7 +347,7 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
                 className="w-full text-left p-3 rounded-xl border border-slate-100 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-700 transition-colors cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold truncate">{p.nom}</span>
+                  <span className="text-xs font-bold break-words min-w-0">{p.nom}</span>
                   <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
                     {euros(r?.netDisponible ?? 0)}
                   </span>
@@ -591,7 +591,7 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
             <tbody>
               {Object.values(simulationFlux.societes).map((s) => (
                 <tr key={s.id} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="py-1 pr-2 font-sans truncate max-w-[110px]">{s.nom}</td>
+                  <td className="py-1 pr-2 font-sans break-words max-w-[120px]">{s.nom}</td>
                   <td className="py-1 text-right">{euros(s.resultatAvantIs)}</td>
                   <td className="py-1 text-right text-rose-500">{euros(s.is)}</td>
                   <td className="py-1 text-right">{euros(s.dividendesVerses)}</td>
@@ -638,7 +638,7 @@ const EditeurParts: React.FC<{
   return (
     <div className="rounded-xl border border-slate-100 dark:border-slate-800 p-3">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-bold truncate">{societe.nom}</span>
+        <span className="text-xs font-bold break-words min-w-0">{societe.nom}</span>
         <span
           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
             Math.abs(total - 100) < 0.01
@@ -654,7 +654,7 @@ const EditeurParts: React.FC<{
       <div className="space-y-1.5">
         {Object.entries(parts).map(([h, pct]) => (
           <div key={h} className="flex items-center gap-2">
-            <span className="flex-1 text-[11px] truncate">{nomDe(h)}</span>
+            <span className="flex-1 min-w-0 text-[11px] break-words">{nomDe(h)}</span>
             <input
               type="number"
               min={0}

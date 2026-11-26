@@ -143,15 +143,15 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
-              className="flex-1 flex flex-col lg:flex-row gap-4 overflow-y-auto pr-1 custom-scrollbar"
+              className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 overflow-y-auto lg:overflow-hidden pr-1 custom-scrollbar"
             >
-              {/* Left/Center: Interactive Group Nodal Network */}
-              <div className="flex-1 min-h-[460px] flex flex-col">
+              {/* Schéma : occupe toute la hauteur disponible sur grand écran (zoom et mini-carte visibles) */}
+              <div className="flex-1 min-w-0 min-h-[460px] lg:min-h-0 flex flex-col">
                 <GroupFlowNetworkView theme={theme} />
               </div>
 
               {/* Droite : gestion des flux (et l'ancien comparatif mère-fille, replié) */}
-              <div className="w-full lg:w-[420px] flex-shrink-0 flex flex-col gap-3">
+              <div className="w-full lg:w-[420px] flex-shrink-0 flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-1 lg:pb-2">
                 <PanneauFlux theme={theme} />
                 <details className="group">
                   <summary className="cursor-pointer text-[11px] font-semibold text-slate-400 hover:text-slate-600 px-2 py-1">
