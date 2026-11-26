@@ -12,14 +12,15 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Undo2,
   User,
   Waves,
 } from 'lucide-react'
 import { useCompany } from '../../../context/CompanyContext'
-import { leviersNeutres, societeDeBase, situationDe } from '../../../fiscal/moteur'
+import { leviersNeutres, simuler, societeDeBase, situationDe } from '../../../fiscal/moteur'
 import { optimiser } from '../../../fiscal/optimiseur'
 import { ANNEE_BAREMES } from '../../../fiscal/baremes'
-import type { ActeurFlux, FlowModel, ParametresSociete } from '../../../fiscal/types'
+import type { ActeurFlux, FlowModel, Leviers, ParametresSociete } from '../../../fiscal/types'
 import { Carte, ChampNombre, Kpi } from './ui'
 import { euros, pourcent } from './format'
 
@@ -62,12 +63,35 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
     maj({ parts: { ...flowModel.parts, [societe]: actuelles } })
   }
 
+  // Chaque remplacement des leviers (optimiser, réinitialiser) garde les réglages d'avant
+  const historique = flowModel.historiqueLeviers ?? []
+  const precedent = historique[historique.length - 1]
+  const remplacerLeviers = (leviers: Leviers, label: string) =>
+    updateFlowModel(
+      {
+        ...flowModel,
+        leviers,
+        historiqueLeviers: [
+          ...historique,
+          { leviers: flowModel.leviers, label, date: new Date().toISOString() },
+        ].slice(-10),
+      },
+      true
+    )
+  const revenirEnArriere = () => {
+    if (!precedent) return
+    updateFlowModel({ ...flowModel, leviers: precedent.leviers, historiqueLeviers: historique.slice(0, -1) }, true)
+  }
+  const impotsPrecedents = useMemo(
+    () => (precedent ? simuler(acteursFlux, { ...flowModel, leviers: precedent.leviers }).totaux.totalPrelevements : 0),
+    [acteursFlux, flowModel, precedent]
+  )
+
   const lancerOptimisation = () => {
     setOptimisation(true)
     // Laisse le temps d'afficher le chargement avant le calcul
     setTimeout(() => {
-      const leviers = optimiser(acteursFlux, flowModel)
-      updateFlowModel({ ...flowModel, leviers }, true)
+      remplacerLeviers(optimiser(acteursFlux, flowModel), "avant l'optimisation")
       setOptimisation(false)
       setVueFlux('simulee')
     }, 30)
@@ -229,12 +253,30 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
           <button
             type="button"
             title="Revenir à « sans optimisation » : ni salaire, ni prestations, tout est distribué"
-            onClick={() => maj({ leviers: leviersNeutres(acteursFlux) }, true)}
+            onClick={() => remplacerLeviers(leviersNeutres(acteursFlux), 'avant la réinitialisation')}
             className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
           >
             <RotateCcw size={14} />
           </button>
         </div>
+        {precedent && (
+          <button
+            type="button"
+            onClick={revenirEnArriere}
+            className="w-full mt-2 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-xs hover:border-indigo-400 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 cursor-pointer"
+          >
+            <span className="flex items-center gap-2 font-bold">
+              <Undo2 size={14} className="text-indigo-500" />
+              Revenir en arrière
+            </span>
+            <span className="text-[10px] text-slate-400 text-right">
+              Réglages {precedent.label} (
+              {new Date(precedent.date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}) •
+              impôts {euros(impotsPrecedents)}
+              {historique.length > 1 && ` • ${historique.length} retours possibles`}
+            </span>
+          </button>
+        )}
         <p className="text-[10px] text-slate-400 mt-2">
           L'optimiseur couvre d'abord le besoin net de chaque associé, puis garde le reste dans les sociétés en
           payant le moins possible.

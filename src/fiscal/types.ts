@@ -59,6 +59,8 @@ export interface FlowModel {
   societes: Record<string, ParametresSociete>
   personnes: Record<string, SituationPersonnelle>
   leviers: Leviers
+  /** Réglages précédents, pour revenir en arrière après « Optimiser » (le plus récent en dernier). */
+  historiqueLeviers?: { leviers: Leviers; label: string; date: string }[]
 }
 
 export type RoleActeur = 'personne' | 'holding' | 'societe' | 'sci' | 'autre'
