@@ -15,6 +15,9 @@ import {
   INITIAL_ARBORESCENCE_EDGES,
   INITIAL_ARBORESCENCE_NODES,
   INITIAL_COMPANIES_SEED,
+  NEXUS_ARBORESCENCE_EDGES,
+  NEXUS_ARBORESCENCE_NODES,
+  NEXUS_COMPANIES_SEED,
   StoredCompanyMetadata,
   StoredDocumentMeta,
 } from './companies.defaults';
@@ -105,7 +108,11 @@ export class CompaniesService {
       capital,
       taxRegime:
         dto.taxRegime?.trim() ||
-        (type === 'Holding' ? 'IS - Régime Mère-Fille' : 'IS Standard'),
+        (type === 'Holding'
+          ? 'IS - Régime Mère-Fille'
+          : type === 'Compte perso'
+            ? 'IR'
+            : 'IS Standard'),
       revolutIban:
         dto.revolutIban?.trim() ||
         `FR76 1005 7000 ${String(Date.now()).slice(-12)}`,
@@ -527,9 +534,17 @@ export class CompaniesService {
     );
 
     const now = new Date().toISOString();
+    // COMPANIES_SEED : « demo » (défaut, données d'exemple), « nexus » (Nexus Intelligence réelle) ou « vide »
+    const seedMode = (process.env.COMPANIES_SEED ?? 'demo').toLowerCase();
+    const companiesSeed =
+      seedMode === 'nexus'
+        ? NEXUS_COMPANIES_SEED
+        : seedMode === 'vide'
+          ? []
+          : INITIAL_COMPANIES_SEED;
 
     if (existingDirs.length === 0) {
-      for (const seed of INITIAL_COMPANIES_SEED) {
+      for (const seed of companiesSeed) {
         const folderPath = `${root}/${seed.slug}`;
         await this.nextcloud.ensureFolderExists(folderPath);
         await this.writeCompanyMetadata(folderPath, {
@@ -544,8 +559,18 @@ export class CompaniesService {
     const existingArbo = await this.nextcloud.getFileText(arboPath);
     if (existingArbo === null) {
       const initialArbo: ArborescenceStateDto = {
-        nodes: INITIAL_ARBORESCENCE_NODES,
-        edges: INITIAL_ARBORESCENCE_EDGES,
+        nodes:
+          seedMode === 'nexus'
+            ? NEXUS_ARBORESCENCE_NODES
+            : seedMode === 'vide'
+              ? []
+              : INITIAL_ARBORESCENCE_NODES,
+        edges:
+          seedMode === 'nexus'
+            ? NEXUS_ARBORESCENCE_EDGES
+            : seedMode === 'vide'
+              ? []
+              : INITIAL_ARBORESCENCE_EDGES,
         simulationAmount: 100000,
         updatedAt: now,
       };
@@ -620,7 +645,9 @@ export class CompaniesService {
           ? 'holding'
           : company.type === 'SCI'
             ? 'asset'
-            : 'company',
+            : company.type === 'Compte perso'
+              ? 'person'
+              : 'company',
       badge: company.type === 'Holding' ? 'Mère' : company.type,
       amount: company.revolutBalance,
       subtitle: `${company.taxRegime} : ${company.taxRate}%`,

@@ -120,6 +120,10 @@ export class TasksService {
     // Récupère toujours l'état actuel depuis GET /boards/{boardId}/stacks
     const existingCard = await this.findCardInBoard(projectId, taskId);
     const currentStackId = existingCard.stackId;
+    // Réparation de la fusion du 26/11 : les deux versions nommaient la carte et la colonne cible différemment
+    const currentCard = existingCard;
+    const targetStackId = dto.stackId ?? currentStackId;
+    const effectiveStackId = targetStackId;
 
     const mergedTitle =
       dto.title !== undefined && dto.title.trim()

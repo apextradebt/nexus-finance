@@ -418,3 +418,111 @@ export const INITIAL_ARBORESCENCE_EDGES: ArborescenceEdgeDto[] = [
     animated: true,
   },
 ];
+
+/*
+ * Données de départ réelles (COMPANIES_SEED=nexus) : Nexus Intelligence détenue 50/50 par Tom et Rémy,
+ * sans transactions ni soldes fictifs. Utilisé par le déploiement sur le Mac (deploy/mac).
+ */
+export const NEXUS_COMPANIES_SEED: Omit<
+  StoredCompanyMetadata,
+  'createdAt' | 'updatedAt'
+>[] = [
+  {
+    id: 'ent-nexus',
+    name: 'Nexus Intelligence',
+    slug: 'nexus-intelligence',
+    type: 'SAS',
+    manager: 'Tom & Rémy',
+    capital: 0,
+    taxRegime: 'IS Standard',
+    revolutIban: '',
+    revolutBalance: 0,
+    taxRate: 25,
+    description:
+      'Plateforme SaaS d’intelligence artificielle : pricing, analyse de marché et valorisation d’équipements électroniques. Capital et IBAN à compléter.',
+    rules: [
+      {
+        id: 'rule-nexus-is',
+        entityId: 'ent-nexus',
+        title: 'Impôt sur les sociétés',
+        category: 'legal',
+        type: 'IS',
+        value: '15 % jusqu’à 42 500 €, puis 25 %',
+        active: true,
+        description:
+          'CGI art. 219. Taux réduit si CA < 10 M€, capital entièrement libéré et détenu à 75 % au moins par des personnes physiques.',
+      },
+      {
+        id: 'rule-nexus-pfu',
+        entityId: 'ent-nexus',
+        title: 'Dividendes versés aux associés personnes physiques',
+        category: 'legal',
+        type: 'Fiscalité des dividendes',
+        value: 'PFU 31,4 % (12,8 % IR + 18,6 % PS)',
+        active: true,
+        description:
+          "CGI art. 200 A. Option globale possible pour le barème de l'IR avec abattement de 40 %.",
+      },
+    ],
+    transactions: [],
+    documentMeta: {},
+  },
+];
+
+export const NEXUS_ARBORESCENCE_NODES: ArborescenceNodeDto[] = [
+  {
+    id: 'associe-tom',
+    position: { x: 40, y: 40 },
+    label: 'Tom',
+    category: 'person',
+    badge: 'Associé',
+    subtitle: '50 % de Nexus Intelligence',
+  },
+  {
+    id: 'associe-remy',
+    position: { x: 440, y: 40 },
+    label: 'Rémy',
+    category: 'person',
+    badge: 'Associé',
+    subtitle: '50 % de Nexus Intelligence',
+  },
+  {
+    id: 'ent-nexus',
+    entityId: 'ent-nexus',
+    position: { x: 240, y: 300 },
+    label: 'Nexus Intelligence',
+    category: 'company',
+    badge: 'SAS',
+    amount: 0,
+    subtitle: 'IS Standard : 25%',
+  },
+];
+
+export const NEXUS_ARBORESCENCE_EDGES: ArborescenceEdgeDto[] = [
+  {
+    id: 'e-tom-nexus',
+    source: 'associe-tom',
+    target: 'ent-nexus',
+    sourceHandle: 'bottom',
+    targetHandle: 'top',
+    flowType: 'Détention',
+    amount: '50 %',
+    color: '#94A3B8',
+    lineStyle: 'solid',
+    curveType: 'default',
+    animated: false,
+  },
+  {
+    id: 'e-remy-nexus',
+    source: 'associe-remy',
+    target: 'ent-nexus',
+    sourceHandle: 'bottom',
+    targetHandle: 'top',
+    flowType: 'Détention',
+    amount: '50 %',
+    color: '#94A3B8',
+    lineStyle: 'solid',
+    curveType: 'default',
+    animated: false,
+  },
+];
