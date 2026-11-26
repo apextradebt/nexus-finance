@@ -992,17 +992,103 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       return dy > 0 ? ['bottom', 'top'] : ['top', 'bottom']
     }
 
+    // Deux blocs reliés par plusieurs liens : un seul tracé, sinon les étiquettes se superposent
+    const paire = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+
+    // Placement des étiquettes : position estimée au milieu du lien, et changement de côté
+    // (sortie par le haut, le bas, la gauche ou la droite) si elle tombe sur une autre étiquette
+    type Cote = 'top' | 'bottom' | 'left' | 'right'
+    const boite = (id: string, liste: ActorNodeType[]) => {
+      const n = liste.find((x) => x.id === id)
+      return n
+        ? { x: n.position.x, y: n.position.y, w: n.measured?.width ?? 230, h: n.measured?.height ?? 110 }
+        : null
+    }
+    const pointDe = (b: { x: number; y: number; w: number; h: number }, c: string) =>
+      c === 'left'
+        ? { x: b.x, y: b.y + b.h / 2 }
+        : c === 'right'
+          ? { x: b.x + b.w, y: b.y + b.h / 2 }
+          : c === 'top'
+            ? { x: b.x + b.w / 2, y: b.y }
+            : { x: b.x + b.w / 2, y: b.y + b.h }
+    const milieu = (src: string, tgt: string, sh: string, th: string, liste: ActorNodeType[]) => {
+      const a = boite(src, liste)
+      const b = boite(tgt, liste)
+      if (!a || !b) return null
+      const p = pointDe(a, sh)
+      const q = pointDe(b, th)
+      const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+      if (sh === th) {
+        // Lien en « crochet » (smoothstep) : il passe à 20 px au-delà du côté choisi
+        if (sh === 'top') m.y = Math.min(p.y, q.y) - 20
+        if (sh === 'bottom') m.y = Math.max(p.y, q.y) + 20
+        if (sh === 'left') m.x = Math.min(p.x, q.x) - 20
+        if (sh === 'right') m.x = Math.max(p.x, q.x) + 20
+      }
+      return m
+    }
+    const occupees: { x: number; y: number; w: number; h: number }[] = []
+    const largeur = (texte: string) => texte.length * 6.2 + 20
+    const libre = (m: { x: number; y: number }, w: number) =>
+      occupees.every((o) => Math.abs(o.x - m.x) >= (o.w + w) / 2 + 4 || Math.abs(o.y - m.y) >= (o.h + 22) / 2 + 4)
+    /** Les blocs eux-mêmes : une étiquette ne doit pas tomber dessus. */
+    const reserverBlocs = (liste: ActorNodeType[]) => {
+      for (const n of liste) {
+        const b = boite(n.id, liste)
+        if (b) occupees.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w, h: b.h })
+      }
+    }
+    const reserver = (m: { x: number; y: number }, w: number) => occupees.push({ x: m.x, y: m.y, w, h: 22 })
+    /** Choisit les côtés de sortie et d'arrivée d'un lien pour que son étiquette ne recouvre rien. */
+    const placer = (src: string, tgt: string, texte: string, liste: ActorNodeType[]) => {
+      const a = centre(src, liste)
+      const b = centre(tgt, liste)
+      if (!a || !b) return null
+      const w = largeur(texte)
+      const [sh, th] = poignees(a, b) as [Cote, Cote]
+      const options: [Cote, Cote, EdgeCurveType][] = [
+        [sh, th, 'default'],
+        ['top', 'top', 'smoothstep'],
+        ['bottom', 'bottom', 'smoothstep'],
+        ['left', 'left', 'smoothstep'],
+        ['right', 'right', 'smoothstep'],
+      ]
+      for (const [s1, t1, courbe] of options) {
+        const m = milieu(src, tgt, s1, t1, liste)
+        if (m && libre(m, w)) {
+          reserver(m, w)
+          return { sh: s1, th: t1, courbe }
+        }
+      }
+      const m = milieu(src, tgt, sh, th, liste)
+      if (m) reserver(m, w)
+      return { sh, th, courbe: 'default' as EdgeCurveType }
+    }
+
     if (!vueSimulee) {
+      // Les parts s'ajoutent à l'étiquette d'un lien déjà dessiné entre les deux blocs
+      const manuels = new Set(edges.map((e) => paire(e.source, e.target)))
+      const annotations = new Map<string, string[]>()
       const partsEdges: FlowEdgeType[] = []
+      const dejaTraces = new Set<string>()
       for (const [societe, detenteurs] of Object.entries(flowModel.parts)) {
         for (const [holder, pct] of Object.entries(detenteurs)) {
           const a = centre(holder, nodes)
           const b = centre(societe, nodes)
           if (!a || !b || !(pct > 0)) continue
+          const texte = `Détient ${pct.toLocaleString('fr-FR')} %`
+          const k = paire(holder, societe)
+          if (manuels.has(k)) {
+            annotations.set(k, [...(annotations.get(k) ?? []), texte])
+            continue
+          }
+          if (dejaTraces.has(k)) continue
+          dejaTraces.add(k)
           const [sh, th] = poignees(a, b)
           partsEdges.push({
             ...buildStyledEdge(`parts-${holder}-${societe}`, holder, societe, sh, th, {
-              flowType: `Détient ${pct.toLocaleString('fr-FR')} %`,
+              flowType: texte,
               color: '#94A3B8',
               lineStyle: 'dashed',
               curveType: 'default',
@@ -1013,7 +1099,31 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
           })
         }
       }
-      return { nodes, edges: [...edges, ...partsEdges] }
+      const annotes = new Set<string>()
+      const manuelsAffiches = edges.map((e) => {
+        const k = paire(e.source, e.target)
+        const extra = annotations.get(k)
+        // Une seule fois par paire, même s'il y a plusieurs liens dessinés
+        if (!extra || annotes.has(k)) return e
+        annotes.add(k)
+        return { ...e, label: `${e.label ?? ''} • ${extra.join(' • ')}` }
+      })
+      // Les étiquettes des liens dessinés restent où elles sont ; celles des parts les évitent
+      reserverBlocs(nodes)
+      for (const e of manuelsAffiches) {
+        const a = centre(e.source, nodes)
+        const b = centre(e.target, nodes)
+        if (!a || !b) continue
+        const [ds, dt] = poignees(a, b)
+        const m = milieu(e.source, e.target, e.sourceHandle ?? ds, e.targetHandle ?? dt, nodes)
+        if (m) reserver(m, largeur(String(e.label ?? '')))
+      }
+      const partsPlaces = partsEdges.map((e) => {
+        const pl = placer(e.source, e.target, String(e.label ?? ''), nodes)
+        if (!pl) return e
+        return { ...e, sourceHandle: pl.sh, targetHandle: pl.th, type: pl.courbe }
+      })
+      return { nodes, edges: [...manuelsAffiches, ...partsPlaces] }
     }
 
     // Vue simulée : montants calculés sur les blocs + bloc « État »
@@ -1074,26 +1184,40 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       foncier: '#14B8A6',
       impot: '#EF4444',
     }
-    const max = Math.max(1, ...r.flux.map((f) => f.montant))
-    const fluxEdges: FlowEdgeType[] = []
+    // Flux regroupés par sens (source → cible) : une flèche par paire, étiquette combinée
+    const groupes = new Map<string, { source: string; target: string; montant: number; parts: { type: TypeFlux; label: string; montant: number }[] }>()
     for (const f of r.flux) {
-      const a = centre(f.source, tous)
-      const b = centre(f.target, tous)
-      if (!a || !b) continue
-      const [sh, th] = poignees(a, b)
-      const e = buildStyledEdge(f.id, f.source, f.target, sh, th, {
-        flowType: f.label,
-        amount: formatCurrency(f.montant),
-        color: couleurs[f.type],
-        lineStyle: f.type === 'impot' ? 'dashed' : 'solid',
-        curveType: 'default',
+      const k = `${f.source}>${f.target}`
+      const g = groupes.get(k) ?? { source: f.source, target: f.target, montant: 0, parts: [] }
+      g.montant += f.montant
+      g.parts.push({ type: f.type, label: f.label, montant: f.montant })
+      groupes.set(k, g)
+    }
+    const max = Math.max(1, ...[...groupes.values()].map((g) => g.montant))
+    reserverBlocs(tous)
+    const fluxEdges: FlowEdgeType[] = []
+    for (const [k, g] of groupes) {
+      const texte = g.parts.length > 1
+        ? g.parts.map((x) => `${x.label} ${formatCurrency(x.montant)}`).join(' + ')
+        : `${g.parts[0].label} • ${formatCurrency(g.montant)}`
+      const pl = placer(g.source, g.target, texte, tous)
+      if (!pl) continue
+      const { sh, th } = pl
+      const principal = [...g.parts].sort((x, y) => y.montant - x.montant)[0]
+      const toutImpot = g.parts.every((x) => x.type === 'impot')
+      const e = buildStyledEdge(`flux-${k}`, g.source, g.target, sh, th, {
+        flowType: g.parts.map((x) => (g.parts.length > 1 ? `${x.label} ${formatCurrency(x.montant)}` : x.label)).join(' + '),
+        amount: g.parts.length > 1 ? undefined : formatCurrency(g.montant),
+        color: couleurs[principal.type],
+        lineStyle: toutImpot ? 'dashed' : 'solid',
+        curveType: pl.courbe,
         animated: true,
       })
       fluxEdges.push({
         ...e,
         deletable: false,
         selectable: false,
-        style: { ...e.style, strokeWidth: 1.5 + 9 * Math.sqrt(f.montant / max), strokeDasharray: f.type === 'impot' ? '6 6' : undefined },
+        style: { ...e.style, strokeWidth: 1.5 + 9 * Math.sqrt(g.montant / max), strokeDasharray: toutImpot ? '6 6' : undefined },
       })
     }
     return { nodes: tous, edges: fluxEdges }
