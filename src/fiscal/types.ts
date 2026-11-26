@@ -56,8 +56,8 @@ export interface Leviers {
 }
 
 /**
- * distribuer : chaque société garde sa réserve, tout le reste remonte jusqu'aux associés
- *              (l'optimiseur choisit où garder la réserve et par quel chemin verser le reste) ;
+ * distribuer : les associés ne touchent que leur salaire ; la société de base garde sa réserve
+ *              et tout le reste remonte dans les holdings, qui le gardent ;
  * garder     : on garde le maximum dans les sociétés, en ne versant que le besoin des associés.
  */
 export type ObjectifFlux = 'distribuer' | 'garder'
@@ -68,7 +68,7 @@ export interface FlowModel {
   chiffreAffaires: number
   chargesExternes: number
   objectif?: ObjectifFlux
-  /** Objectif « distribuer » : argent à garder dans les sociétés du groupe chaque année (après IS). */
+  /** Objectif « distribuer » : argent que la société de base garde chaque année (après IS). */
   reserveGroupe?: number
   /** parts[societe][detenteur] = pourcentage (0–100). */
   parts: Record<string, Record<string, number>>
@@ -134,8 +134,14 @@ export interface ResultatPersonne {
 }
 
 export interface TotauxSimulation {
-  /** Réserve visée par l'objectif « distribuer » (0 sinon). */
+  /** Réserve que la société de base doit garder (objectif « distribuer », 0 sinon). */
   reserveVisee: number
+  /** Part de cette réserve que la société de base n'arrive pas à garder. */
+  reserveManquante: number
+  /** Ce que la société de base garde au-delà de sa réserve (devrait remonter aux holdings). */
+  reserveExcedent: number
+  /** Trésorerie gardée dans les holdings. */
+  holdings: number
   is: number
   ir: number
   prelevementsSociaux: number

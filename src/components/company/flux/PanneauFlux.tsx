@@ -191,7 +191,7 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
         <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
           {(
             [
-              ['distribuer', 'Tout distribuer sauf une réserve'],
+              ['distribuer', 'Salaires aux associés, le reste aux holdings'],
               ['garder', 'Garder le max dans les sociétés'],
             ] as const
           ).map(([id, label]) => (
@@ -212,10 +212,10 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
         {distribuer ? (
           <div className="mt-3">
             <ChampNombre
-              label="Argent à garder dans les sociétés (/an, après IS)"
+              label={`Argent à garder dans ${base?.nom ?? 'la société de base'} (/an, après IS)`}
               valeur={flowModel.reserveGroupe ?? 0}
               onChange={(v) => maj({ reserveGroupe: v })}
-              aide="Tout le reste remonte jusqu'aux associés. L'optimiseur choisit dans quelle société garder cette réserve."
+              aide="Les associés ne touchent que leur salaire. Tout le reste remonte dans les holdings, qui le gardent."
             />
           </div>
         ) : (
@@ -249,7 +249,11 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
           <Kpi
             label="Gardé dans les sociétés"
             valeur={euros(t.netEntreprises)}
-            detail={distribuer ? `Réserve visée : ${euros(t.reserveVisee)}` : `Sans optimisation : ${euros(n.netEntreprises)}`}
+            detail={
+              distribuer
+                ? `Dont holdings ${euros(t.holdings)} • ${base?.nom ?? 'base'} ${euros(t.netEntreprises - t.holdings)}`
+                : `Sans optimisation : ${euros(n.netEntreprises)}`
+            }
             ton="bon"
           />
           <Kpi label="Net des associés" valeur={euros(t.netPersonnes)} detail="Avantages compris" ton="bon" />
@@ -319,7 +323,7 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
         )}
         <p className="text-[10px] text-slate-400 mt-2">
           {distribuer
-            ? "L'optimiseur respecte les salaires de base, garde la réserve là où elle coûte le moins, puis verse le reste aux associés par le chemin le moins imposé (salaire, management fees, dividendes)."
+            ? "L'optimiseur respecte les salaires de base (et le besoin net s'il est plus haut), garde la réserve dans la société de base, puis fait remonter le reste dans les holdings par le chemin le moins imposé : management fees (répartis selon les parts) ou dividendes."
             : "L'optimiseur respecte les salaires de base et le besoin net de chaque associé, puis garde le reste dans les sociétés en payant le moins possible."}
         </p>
       </Carte>
@@ -430,20 +434,6 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
                 aide="HT par an, pour des prestations réelles (direction, stratégie…)."
               />
             ))}
-          {distribuer &&
-            entreprises
-              .filter((e) => !(e.role === 'sci' && sciAIr(e.id)))
-              .map((e) => (
-                <ChampNombre
-                  key={e.id}
-                  label={`Gardé par ${e.nom} (après IS)`}
-                  valeur={flowModel.leviers.reserves?.[e.id] ?? 0}
-                  onChange={(v) =>
-                    maj({ leviers: { ...flowModel.leviers, reserves: { ...flowModel.leviers.reserves, [e.id]: v } } })
-                  }
-                  aide="Le reste de son bénéfice est distribué à ses associés."
-                />
-              ))}
           {!distribuer && entreprises
             .filter((e) => !(e.role === 'sci' && sciAIr(e.id)))
             .map((e) => {
@@ -495,12 +485,12 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
                       {e.id === base?.id ? 'Société de base' : ROLE_LABEL[e.role]}
                     </span>
                   </p>
-                  {distribuer && !(e.role === 'sci' && sciAIr(e.id)) && (
+                  {distribuer && e.id !== base?.id && e.role !== 'holding' && !(e.role === 'sci' && sciAIr(e.id)) && (
                     <ChampNombre
                       label="Minimum à garder chaque année (après IS)"
                       valeur={p.reserveMinimum ?? 0}
                       onChange={(v) => majSociete(e.id, { reserveMinimum: v })}
-                      aide="Imposé à l'optimiseur, en plus de sa propre répartition de la réserve."
+                      aide="Le reste de son bénéfice remonte à ses associés."
                     />
                   )}
                   {e.role === 'holding' && (

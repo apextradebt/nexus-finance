@@ -298,9 +298,21 @@ export function simuler(acteurs: ActeurFlux[], model: FlowModel): ResultatSimula
       const net = resultatAvantIs - is
       let distribuable: number
       if (objectifDe(model) === 'distribuer') {
-        // La société garde sa réserve, tout le reste est distribué
-        const garde = Math.max(model.leviers.reserves?.[id] ?? 0, p.reserveMinimum ?? 0)
+        // Les associés ne touchent que leur salaire : les holdings gardent tout ; les autres
+        // sociétés gardent leur réserve et font remonter le reste à leurs associés (les holdings)
+        // Les associés ne touchent que leur salaire : les holdings gardent tout. Une société détenue
+        // en direct par des personnes ne verse aucun dividende (elles le toucheraient) ; ce qui dépasse
+        // sa réserve remonte aux holdings par management fees.
+        const personnesDirectes = holders.filter((h) => parId.get(h.id)!.role === 'personne')
+        const garde =
+          e.role === 'holding' || personnesDirectes.length
+            ? Infinity
+            : Math.max(id === base?.id ? model.reserveGroupe ?? 0 : 0, p.reserveMinimum ?? 0)
         distribuable = Math.max(0, net - garde)
+        if (personnesDirectes.length && id === base?.id)
+          alertes.push(
+            `${e.nom} est détenue en direct par ${personnesDirectes.map((h) => parId.get(h.id)!.nom).join(', ')} : pas de dividendes (ils les toucheraient). Le surplus remonte aux holdings par management fees. Pour remonter aussi par dividendes (≈ 1,25 % d'impôt), il faudrait apporter ces parts aux holdings.`
+          )
       } else {
         const taux = Math.min(1, Math.max(0, model.leviers.distribution[id] ?? 0))
         distribuable = Math.max(0, net) * taux
@@ -391,6 +403,13 @@ export function simuler(acteurs: ActeurFlux[], model: FlowModel): ResultatSimula
     entreprises.reduce((t, e) => t + (e.id !== base?.id && e.role === 'societe' ? model.societes[e.id]?.resultatAvantIs ?? 0 : 0), 0)
   const totalPrelevements = is + ir + prelevementsSociaux + cotisations
 
+  if (objectifDe(model) === 'distribuer' && base && (model.reserveGroupe ?? 0) > 0) {
+    const garde = resultats[base.id]?.tresorerieConservee ?? 0
+    if (garde + 100 < (model.reserveGroupe ?? 0))
+      alertes.push(
+        `${base.nom} ne peut garder que ${Math.round(Math.max(0, garde)).toLocaleString('fr-FR')} € sur les ${Math.round(model.reserveGroupe ?? 0).toLocaleString('fr-FR')} € de réserve demandés.`
+      )
+  }
   if ((model.leviers && Object.values(model.leviers.prestations).some((v) => v > 0)))
     alertes.push(
       'Management fees : à justifier par des prestations réelles et un prix de marché (sinon acte anormal de gestion).'
@@ -402,6 +421,15 @@ export function simuler(acteurs: ActeurFlux[], model: FlowModel): ResultatSimula
     personnes: resPersonnes,
     totaux: {
       reserveVisee: objectifDe(model) === 'distribuer' ? Math.max(0, model.reserveGroupe ?? 0) : 0,
+      reserveManquante:
+        objectifDe(model) === 'distribuer' && base
+          ? Math.max(0, (model.reserveGroupe ?? 0) - (resultats[base.id]?.tresorerieConservee ?? 0))
+          : 0,
+      reserveExcedent:
+        objectifDe(model) === 'distribuer' && base
+          ? Math.max(0, (resultats[base.id]?.tresorerieConservee ?? 0) - (model.reserveGroupe ?? 0))
+          : 0,
+      holdings: sR.filter((r) => r.role === 'holding').reduce((t, r) => t + r.tresorerieConservee, 0),
       is,
       ir,
       prelevementsSociaux,

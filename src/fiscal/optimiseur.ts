@@ -3,10 +3,10 @@ import type { ActeurFlux, FlowModel, Leviers, ResultatSimulation } from './types
 
 /*
  * Optimiseur, selon l'objectif choisi :
- *  - « distribuer » : chaque société garde une réserve (au total, la réserve du groupe), tout le
- *    reste remonte jusqu'aux associés. L'optimiseur choisit dans quelle société garder la réserve
- *    et par quel chemin verser le reste (salaire, management fees, dividendes) pour que les
- *    associés touchent le plus de net possible, donc en payant le moins d'impôts ;
+ *  - « distribuer » : les associés ne touchent que leur salaire, la société de base garde sa
+ *    réserve et tout le reste remonte dans les holdings. L'optimiseur choisit le salaire (au moins
+ *    le salaire de base) et la part qui remonte par management fees plutôt que par dividendes,
+ *    pour payer le moins d'impôts ;
  *  - « garder » : il couvre le besoin net de chaque associé et garde le reste dans les sociétés
  *    en payant le moins possible.
  * Dans les deux cas : salaire de base de chaque associé respecté, besoin net couvert en priorité.
@@ -19,19 +19,16 @@ interface Variable {
   min: number
   max: number
   pas: number[]
-  reserve?: boolean
+  nom?: string
 }
 
 /** Un euro manquant (besoin d'un associé, réserve du groupe) coûte plus cher que n'importe quel impôt. */
 const PENALITE = 10
 
-export const score = (r: ResultatSimulation, model: FlowModel) => {
+export const score = (r: ResultatSimulation) => {
   const manque = Object.values(r.personnes).reduce((t, p) => t + p.manque, 0)
-  if (objectifDe(model) === 'distribuer') {
-    const reserveManquante = Math.max(0, r.totaux.reserveVisee - r.totaux.netEntreprises)
-    return -r.totaux.netPersonnes + PENALITE * (manque + reserveManquante)
-  }
-  return r.totaux.totalPrelevements + PENALITE * manque
+  // Objectif « distribuer » : la société de base garde sa réserve, ni plus ni moins
+  return r.totaux.totalPrelevements + PENALITE * (manque + r.totaux.reserveManquante + r.totaux.reserveExcedent)
 }
 
 const variables = (acteurs: ActeurFlux[], model: FlowModel): Variable[] => {
@@ -40,6 +37,39 @@ const variables = (acteurs: ActeurFlux[], model: FlowModel): Variable[] => {
   const pasMontant = [20_000, 5_000, 1_000, 250]
   const distribuer = objectifDe(model) === 'distribuer'
 
+  // Management fees : un seul montant total, réparti entre les holdings selon leurs parts dans la
+  // société de base, pour rester équitable entre associés (à parts égales si aucune part n'est saisie)
+  const baseId = model.baseNodeId
+  const holdings = acteurs.filter(
+    (a) => a.role === 'holding' && a.id !== baseId && model.societes[a.id]?.facturePrestations !== false
+  )
+  if (holdings.length) {
+    // Poids d'une holding : ses parts dans la société de base, ou celles de ses propres associés
+    const partsBase = (baseId && model.parts[baseId]) || {}
+    const poids = holdings.map(
+      (h) =>
+        (partsBase[h.id] ?? 0) +
+        Object.entries(model.parts[h.id] ?? {}).reduce((t, [assoc, pct]) => t + ((partsBase[assoc] ?? 0) * pct) / 100, 0)
+    )
+    const totalPoids = poids.reduce((t, x) => t + x, 0)
+    const cles = holdings.map((h, i) => ({ h, cle: totalPoids > 0 ? poids[i] / totalPoids : 1 / holdings.length }))
+    const plafondTotal = Math.min(
+      plafondMontant,
+      ...cles.filter((c) => c.cle > 0).map((c) => (model.societes[c.h.id]?.plafondPrestations || Infinity) / c.cle)
+    )
+    vars.push({
+      lire: (l) => holdings.reduce((t, h) => t + (l.prestations[h.id] ?? 0), 0),
+      ecrire: (l, v) => ({
+        ...l,
+        prestations: { ...l.prestations, ...Object.fromEntries(cles.map((c) => [c.h.id, v * c.cle])) },
+      }),
+      min: 0,
+      max: plafondTotal,
+      pas: pasMontant,
+      nom: 'fees',
+    })
+  }
+  // Salaires ensuite : au moins le salaire de base, plus seulement si le besoin net l'exige
   for (const p of acteurs.filter((a) => a.role === 'personne')) {
     const s = situationDe(model, p.id)
     if (!s.dirigeantDe) continue
@@ -52,35 +82,13 @@ const variables = (acteurs: ActeurFlux[], model: FlowModel): Variable[] => {
       pas: pasMontant,
     })
   }
-  for (const h of acteurs.filter((a) => a.role === 'holding')) {
-    const p = model.societes[h.id] ?? {}
-    if (p.facturePrestations === false || h.id === model.baseNodeId) continue
-    vars.push({
-      lire: (l) => l.prestations[h.id] ?? 0,
-      ecrire: (l, v) => ({ ...l, prestations: { ...l.prestations, [h.id]: v } }),
-      min: 0,
-      max: Math.min(plafondMontant, p.plafondPrestations || plafondMontant),
-      pas: pasMontant,
-    })
-  }
   const entreprises = acteurs.filter(
     (a) =>
       (a.role === 'societe' || a.role === 'holding' || a.role === 'sci') &&
       !(a.role === 'sci' && (model.societes[a.id]?.regimeSci ?? 'IR') === 'IR')
   )
-  if (distribuer) {
-    const reserve = Math.max(0, model.reserveGroupe ?? 0)
-    if (reserve > 0)
-      for (const e of entreprises)
-        vars.push({
-          lire: (l) => l.reserves?.[e.id] ?? 0,
-          ecrire: (l, v) => ({ ...l, reserves: { ...l.reserves, [e.id]: v } }),
-          min: 0,
-          max: reserve,
-          pas: [20_000, 5_000, 1_000, 250],
-          reserve: true,
-        })
-  } else {
+  // Objectif « distribuer » : les dividendes sont fixés par la règle (tout remonte aux holdings)
+  if (!distribuer) {
     for (const e of entreprises)
       vars.push({
         lire: (l) => l.distribution[e.id] ?? 0,
@@ -94,11 +102,10 @@ const variables = (acteurs: ActeurFlux[], model: FlowModel): Variable[] => {
 }
 
 const descente = (acteurs: ActeurFlux[], model: FlowModel, depart: Leviers, vars: Variable[]) => {
-  const evaluer = (l: Leviers) => score(simuler(acteurs, { ...model, leviers: l }), model)
+  const evaluer = (l: Leviers) => score(simuler(acteurs, { ...model, leviers: l }))
   let leviers = depart
   let meilleur = evaluer(leviers)
   let evaluations = 0
-  const reserves = vars.filter((v) => v.reserve)
   for (let niveau = 0; niveau < 4; niveau++) {
     let ameliore = true
     while (ameliore && evaluations < 8000) {
@@ -119,14 +126,6 @@ const descente = (acteurs: ActeurFlux[], model: FlowModel, depart: Leviers, vars
           if (candidat !== actuel) essayer(v.ecrire(leviers, candidat))
         }
       }
-      // Déplacer une partie de la réserve d'une société à une autre
-      for (const a of reserves)
-        for (const b of reserves) {
-          if (a === b) continue
-          const montant = Math.min(a.lire(leviers), a.pas[niveau])
-          if (montant <= 0) continue
-          essayer(b.ecrire(a.ecrire(leviers, a.lire(leviers) - montant), b.lire(leviers) + montant))
-        }
     }
   }
   return { leviers, score: meilleur }
@@ -134,16 +133,15 @@ const descente = (acteurs: ActeurFlux[], model: FlowModel, depart: Leviers, vars
 
 export function optimiser(acteurs: ActeurFlux[], model: FlowModel): Leviers {
   const vars = variables(acteurs, model)
-  const reserve = Math.max(0, model.reserveGroupe ?? 0)
   const vide: Leviers = { salaires: {}, prestations: {}, distribution: {}, reserves: {} }
   const departs: Leviers[] = [vide, model.leviers, leviersNeutres(acteurs)]
+  // Point de départ avec les management fees au maximum (tout remonte aux holdings)
+  const fees = vars.find((v) => v.nom === 'fees')
+  if (fees && fees.max > 1) departs.push(fees.ecrire(vide, fees.max))
   if (objectifDe(model) === 'garder') {
     let tout1 = vide
     for (const v of vars) tout1 = v.ecrire(tout1, v.max <= 1 ? 1 : 0)
     departs.push(tout1)
-  } else if (reserve > 0) {
-    // Toute la réserve dans une seule société, pour chaque société candidate
-    for (const v of vars.filter((x) => x.reserve)) departs.push(v.ecrire(vide, reserve))
   }
   let meilleur = { leviers: model.leviers, score: Infinity }
   for (const d of departs) {
