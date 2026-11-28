@@ -9,6 +9,11 @@ interface LeftSidebarDockProps {
   updateStatus?: UpdateStatus
   updateVersion?: string
   onUpdateClick?: () => void
+  avatarUrl?: string
+  isProfileActive?: boolean
+  onProfileClick?: () => void
+  isSettingsActive?: boolean
+  onSettingsClick?: () => void
 }
 
 /**
@@ -21,19 +26,31 @@ export const LeftSidebarDock: React.FC<LeftSidebarDockProps> = ({
   updateStatus,
   updateVersion,
   onUpdateClick,
+  avatarUrl,
+  isProfileActive,
+  onProfileClick,
+  isSettingsActive,
+  onSettingsClick,
 }) => {
   return (
     <aside
       className="flex flex-col items-center justify-center gap-6 py-4 px-2"
       aria-label="Sidebar navigation"
     >
-      <ProfileAndAlertsStack theme={theme} />
+      <ProfileAndAlertsStack
+        theme={theme}
+        avatarUrl={avatarUrl}
+        isProfileActive={isProfileActive}
+        onProfileClick={onProfileClick}
+      />
       <UtilityControlDock
         theme={theme}
         onThemeToggle={onThemeToggle}
         updateStatus={updateStatus}
         updateVersion={updateVersion}
         onUpdateClick={onUpdateClick}
+        isSettingsActive={isSettingsActive}
+        onSettingsClick={onSettingsClick}
       />
     </aside>
   )

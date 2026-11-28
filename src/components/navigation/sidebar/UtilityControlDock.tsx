@@ -9,6 +9,8 @@ interface UtilityControlDockProps {
   updateStatus?: UpdateStatus
   updateVersion?: string
   onUpdateClick?: () => void
+  isSettingsActive?: boolean
+  onSettingsClick?: () => void
 }
 
 /**
@@ -21,6 +23,8 @@ export const UtilityControlDock: React.FC<UtilityControlDockProps> = ({
   updateStatus = 'idle',
   updateVersion,
   onUpdateClick,
+  isSettingsActive = false,
+  onSettingsClick,
 }) => {
   const isDark = theme === 'dark'
   const hasUpdate = updateStatus === 'available'
@@ -83,14 +87,19 @@ export const UtilityControlDock: React.FC<UtilityControlDockProps> = ({
       {/* Settings button */}
       <motion.button
         type="button"
-        aria-label="Settings"
+        aria-label="Paramètres"
+        title="Paramètres"
+        onClick={onSettingsClick}
         whileHover={{ scale: 1.1, rotate: 45 }}
         whileTap={{ scale: 0.92 }}
         transition={{ type: 'spring', stiffness: 400, damping: 20 }}
-        className={`${iconButtonBase} ${isDark
-            ? 'text-slate-400 hover:text-white hover:bg-white/10 focus-visible:ring-slate-400'
-            : 'text-[#94A3B8] hover:text-[#1E293B] hover:bg-black/[0.05] focus-visible:ring-[#1E293B]/30'
-          }`}
+        className={`${iconButtonBase} ${
+          isSettingsActive
+            ? 'bg-indigo-500 text-white shadow-[0_0_12px_rgba(99,102,241,0.45)]'
+            : isDark
+              ? 'text-slate-400 hover:text-white hover:bg-white/10 focus-visible:ring-slate-400'
+              : 'text-[#94A3B8] hover:text-[#1E293B] hover:bg-black/[0.05] focus-visible:ring-[#1E293B]/30'
+        }`}
       >
         <Settings size={19} strokeWidth={1.8} />
       </motion.button>

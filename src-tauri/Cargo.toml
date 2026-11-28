@@ -1,6 +1,6 @@
 [package]
 name = "nexus-finance"
-version = "0.1.0"
+version = "0.2.0"
 description = "Nexus Finance ERP Desktop Application"
 authors = ["apextradebt"]
 edition = "2021"
