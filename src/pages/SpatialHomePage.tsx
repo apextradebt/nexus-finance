@@ -8,6 +8,8 @@ import { RoadmapProvider } from '../context/RoadmapContext'
 import { RoadmapView } from '../components/roadmap'
 import { CompanyProvider } from '../context/CompanyContext'
 import { CompanyView } from '../components/company'
+import { useAppUpdater } from '../hooks/useAppUpdater'
+import { UpdateNotification } from '../components/updater/UpdateNotification'
 
 const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
 
@@ -19,17 +21,39 @@ const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
 export const SpatialHomePage: React.FC = () => {
   const [activeNav, setActiveNav] = useState(0) // Default to 3 ('Company')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const updater = useAppUpdater()
 
   // Les classes « dark: » de Tailwind suivent le thème choisi dans l'appli
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
 
+  const handleUpdateIconClick = () => {
+    if (updater.status === 'available' || updater.status === 'downloading') {
+      updater.openBanner()
+    } else {
+      void updater.checkForUpdates({ manual: true })
+    }
+  }
+
   return (
     <RoadmapProvider>
       <CompanyProvider>
         <SpatialBackground theme={theme} />
         <HudViewportFrame theme={theme}>
+          {/* Notification de mise à jour Tauri */}
+          <UpdateNotification
+            theme={theme}
+            status={updater.status}
+            updateInfo={updater.updateInfo}
+            progress={updater.progress}
+            error={updater.error}
+            isVisible={updater.isBannerVisible}
+            onInstall={() => void updater.installUpdate()}
+            onRetry={() => void updater.checkForUpdates({ manual: true })}
+            onDismiss={updater.dismissBanner}
+          />
+
           {/* Top Navigation */}
           <TopNavBar
             navItems={NAV_ITEMS}
@@ -44,6 +68,9 @@ export const SpatialHomePage: React.FC = () => {
             <LeftSidebarDock
               theme={theme}
               onThemeToggle={(newTheme) => setTheme(newTheme)}
+              updateStatus={updater.status}
+              updateVersion={updater.updateInfo?.version}
+              onUpdateClick={handleUpdateIconClick}
             />
 
             {/* Central Area: Selected Screen */}

@@ -7,6 +7,9 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+#tauri key
+/src-tauri/tauri.conf.json
+
 node_modules
 dist
 dist-ssr
@@ -27,4 +30,6 @@ dist-ssr
 # Déploiement Mac : secrets et sauvegardes locales
 deploy/mac/.env
 deploy/mac/sauvegardes/
-.env
+
+# Tauri Rust build artifacts
+src-tauri/target

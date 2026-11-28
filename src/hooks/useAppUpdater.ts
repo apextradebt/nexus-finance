@@ -1,0 +1,213 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Update } from '@tauri-apps/plugin-updater'
+
+export type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'installing'
+  | 'up-to-date'
+  | 'error'
+
+export interface UpdateInfo {
+  version: string
+  currentVersion: string
+  date?: string
+  body?: string
+}
+
+export interface UseAppUpdaterReturn {
+  isDesktop: boolean
+  status: UpdateStatus
+  updateInfo: UpdateInfo | null
+  progress: number
+  error: string | null
+  isBannerVisible: boolean
+  checkForUpdates: (options?: { manual?: boolean }) => Promise<void>
+  installUpdate: () => Promise<void>
+  dismissBanner: () => void
+  openBanner: () => void
+}
+
+function detectTauriRuntime(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
+
+const AUTO_CHECK_DELAY_MS = 2500
+const PERIODIC_CHECK_INTERVAL_MS = 30 * 60 * 1000
+
+export function useAppUpdater(): UseAppUpdaterReturn {
+  const isDesktop = detectTauriRuntime()
+
+  const [status, setStatus] = useState<UpdateStatus>('idle')
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null)
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const [isBannerVisible, setIsBannerVisible] = useState(false)
+
+  const pendingUpdateRef = useRef<Update | null>(null)
+  const isCheckingRef = useRef(false)
+  const hideTimerRef = useRef<number | null>(null)
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current)
+      hideTimerRef.current = null
+    }
+  }, [])
+
+  const checkForUpdates = useCallback(
+    async ({ manual = false }: { manual?: boolean } = {}) => {
+      if (isCheckingRef.current) return
+
+      clearHideTimer()
+
+      if (!isDesktop) {
+        if (manual) {
+          setStatus('error')
+          setError("Les mises à jour automatiques sont disponibles uniquement dans l'application desktop.")
+          setIsBannerVisible(true)
+          hideTimerRef.current = window.setTimeout(() => {
+            setIsBannerVisible(false)
+            setStatus('idle')
+          }, 4500)
+        }
+        return
+      }
+
+      isCheckingRef.current = true
+      setStatus('checking')
+      setError(null)
+      if (manual) {
+        setIsBannerVisible(true)
+      }
+
+      try {
+        const { check } = await import('@tauri-apps/plugin-updater')
+        const update = await check()
+
+        if (update) {
+          pendingUpdateRef.current = update
+          setUpdateInfo({
+            version: update.version,
+            currentVersion: update.currentVersion,
+            date: update.date,
+            body: update.body,
+          })
+          setStatus('available')
+          setIsBannerVisible(true)
+        } else {
+          pendingUpdateRef.current = null
+          setUpdateInfo(null)
+          if (manual) {
+            setStatus('up-to-date')
+            setIsBannerVisible(true)
+            hideTimerRef.current = window.setTimeout(() => {
+              setIsBannerVisible(false)
+              setStatus('idle')
+            }, 4000)
+          } else {
+            setStatus('idle')
+          }
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Erreur inconnue lors de la vérification.'
+        setError(message)
+        if (manual) {
+          setStatus('error')
+          setIsBannerVisible(true)
+        } else {
+          setStatus('idle')
+        }
+      } finally {
+        isCheckingRef.current = false
+      }
+    },
+    [clearHideTimer, isDesktop],
+  )
+
+  const installUpdate = useCallback(async () => {
+    const update = pendingUpdateRef.current
+    if (!update) return
+
+    clearHideTimer()
+    setStatus('downloading')
+    setProgress(0)
+    setError(null)
+    setIsBannerVisible(true)
+
+    let downloadedBytes = 0
+    let totalBytes = 0
+
+    try {
+      await update.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          totalBytes = event.data.contentLength ?? 0
+          downloadedBytes = 0
+          setProgress(0)
+        } else if (event.event === 'Progress') {
+          downloadedBytes += event.data.chunkLength
+          if (totalBytes > 0) {
+            const percent = Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
+            setProgress(percent)
+          }
+        } else if (event.event === 'Finished') {
+          setProgress(100)
+          setStatus('installing')
+        }
+      })
+
+      setStatus('installing')
+      const { relaunch } = await import('@tauri-apps/plugin-process')
+      await relaunch()
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Échec du téléchargement ou de l'installation."
+      setError(message)
+      setStatus('error')
+    }
+  }, [clearHideTimer])
+
+  const dismissBanner = useCallback(() => {
+    clearHideTimer()
+    setIsBannerVisible(false)
+  }, [clearHideTimer])
+
+  const openBanner = useCallback(() => {
+    clearHideTimer()
+    setIsBannerVisible(true)
+  }, [clearHideTimer])
+
+  useEffect(() => {
+    if (!isDesktop) return
+
+    const startupTimer = window.setTimeout(() => {
+      void checkForUpdates({ manual: false })
+    }, AUTO_CHECK_DELAY_MS)
+
+    const periodicTimer = window.setInterval(() => {
+      void checkForUpdates({ manual: false })
+    }, PERIODIC_CHECK_INTERVAL_MS)
+
+    return () => {
+      window.clearTimeout(startupTimer)
+      window.clearInterval(periodicTimer)
+      clearHideTimer()
+    }
+  }, [checkForUpdates, clearHideTimer, isDesktop])
+
+  return {
+    isDesktop,
+    status,
+    updateInfo,
+    progress,
+    error,
+    isBannerVisible,
+    checkForUpdates,
+    installUpdate,
+    dismissBanner,
+    openBanner,
+  }
+}

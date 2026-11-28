@@ -1,10 +1,14 @@
 import React from 'react'
 import { ProfileAndAlertsStack } from './ProfileAndAlertsStack'
 import { UtilityControlDock } from './UtilityControlDock'
+import type { UpdateStatus } from '../../../hooks/useAppUpdater'
 
 interface LeftSidebarDockProps {
   theme?: 'light' | 'dark'
   onThemeToggle?: (theme: 'light' | 'dark') => void
+  updateStatus?: UpdateStatus
+  updateVersion?: string
+  onUpdateClick?: () => void
 }
 
 /**
@@ -14,6 +18,9 @@ interface LeftSidebarDockProps {
 export const LeftSidebarDock: React.FC<LeftSidebarDockProps> = ({
   theme = 'light',
   onThemeToggle,
+  updateStatus,
+  updateVersion,
+  onUpdateClick,
 }) => {
   return (
     <aside
@@ -21,7 +28,13 @@ export const LeftSidebarDock: React.FC<LeftSidebarDockProps> = ({
       aria-label="Sidebar navigation"
     >
       <ProfileAndAlertsStack theme={theme} />
-      <UtilityControlDock theme={theme} onThemeToggle={onThemeToggle} />
+      <UtilityControlDock
+        theme={theme}
+        onThemeToggle={onThemeToggle}
+        updateStatus={updateStatus}
+        updateVersion={updateVersion}
+        onUpdateClick={onUpdateClick}
+      />
     </aside>
   )
 }
