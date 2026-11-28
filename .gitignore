@@ -7,9 +7,6 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-#tauri key
-/src-tauri/tauri.conf.json
-
 node_modules
 dist
 dist-ssr
