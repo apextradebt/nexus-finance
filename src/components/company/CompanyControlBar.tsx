@@ -11,6 +11,7 @@ import {
   Landmark,
   Loader2,
   Trash2,
+  BookOpen,
 } from 'lucide-react'
 import { useCompany } from '../../context/CompanyContext'
 import type { UserRole } from '../../types/company'
@@ -77,11 +78,14 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
     } else if (activeTab === 'arborescence') {
       const addBtn = document.getElementById('arborescence-add-actor-btn')
       addBtn?.click()
+    } else if (activeTab === 'rules') {
+      const addRuleBtn = document.getElementById('company-add-fiscal-rule-btn')
+      addRuleBtn?.click()
     }
   }
 
   const tabs: {
-    id: 'schemas' | 'files' | 'arborescence'
+    id: 'schemas' | 'files' | 'arborescence' | 'rules'
     label: string
     icon: React.ReactNode
   }[] = [
@@ -99,6 +103,11 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
       id: 'arborescence',
       label: 'Arborescence',
       icon: <Network size={14} className="opacity-70" />,
+    },
+    {
+      id: 'rules',
+      label: 'Règles',
+      icon: <BookOpen size={14} className="opacity-70" />,
     },
   ]
 

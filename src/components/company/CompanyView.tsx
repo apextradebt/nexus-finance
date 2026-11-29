@@ -14,6 +14,7 @@ import { EntityIdentityBanner } from './EntityIdentityBanner'
 import { RevolutCashflowWidget } from './RevolutCashflowWidget'
 import { EntityRulesWidget } from './EntityRulesWidget'
 import { CompanyFilesView } from './CompanyFilesView'
+import { CompanyRulesTabView } from './CompanyRulesTabView'
 import { GroupFlowNetworkView } from './GroupFlowNetworkView'
 import { TaxOptimizationSimulator } from './TaxOptimizationSimulator'
 import { PanneauFlux } from './flux/PanneauFlux'
@@ -67,6 +68,9 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
               const sim = document.getElementById('simulation-amount-input')
               sim?.focus()
             }
+          } else if (activeTab === 'rules') {
+            const addRuleBtn = document.getElementById('company-add-fiscal-rule-btn')
+            addRuleBtn?.click()
           }
         }}
       />
@@ -162,6 +166,20 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
                   </div>
                 </details>
               </div>
+            </motion.div>
+          )}
+
+          {/* TAB 4: RÈGLES */}
+          {activeTab === 'rules' && (
+            <motion.div
+              key="rules-tab"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col min-h-0"
+            >
+              <CompanyRulesTabView theme={theme} />
             </motion.div>
           )}
         </AnimatePresence>

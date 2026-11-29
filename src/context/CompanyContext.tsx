@@ -223,8 +223,8 @@ interface CompanyContextType {
   hasAccess: boolean
 
   // Navigation tab inside Company screen
-  activeTab: 'schemas' | 'files' | 'arborescence'
-  setActiveTab: (tab: 'schemas' | 'files' | 'arborescence') => void
+  activeTab: 'schemas' | 'files' | 'arborescence' | 'rules'
+  setActiveTab: (tab: 'schemas' | 'files' | 'arborescence' | 'rules') => void
 
   // Entities
   entities: CompanyEntity[]
@@ -317,6 +317,7 @@ interface CompanyContextType {
   isLoadingArborescence: boolean
   apiError: string | null
   toasts: CompanyToast[]
+  pushToast: (type: CompanyToast['type'], message: string) => void
   dismissToast: (id: string) => void
 
   // Modals
@@ -333,7 +334,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [userRole, setUserRole] = useState<UserRole>('GERANT')
   const [activeTab, setActiveTab] = useState<
-    'schemas' | 'files' | 'arborescence'
+    'schemas' | 'files' | 'arborescence' | 'rules'
   >('schemas')
 
   const [entities, setEntities] = useState<CompanyEntity[]>(() =>
@@ -1059,6 +1060,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoadingArborescence,
       apiError,
       toasts,
+      pushToast,
       dismissToast,
       isNewEntityModalOpen,
       setIsNewEntityModalOpen,
@@ -1115,6 +1117,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       isLoadingArborescence,
       apiError,
       toasts,
+      pushToast,
       dismissToast,
       isNewEntityModalOpen,
       isNewRuleModalOpen,
