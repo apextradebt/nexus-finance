@@ -71,7 +71,12 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
       return
     }
     if (activeTab === 'schemas') {
-      setIsNewRuleModalOpen(true)
+      const addBlockBtn = document.getElementById('company-schema-add-block-btn')
+      if (addBlockBtn) {
+        addBlockBtn.click()
+      } else {
+        setIsNewRuleModalOpen(true)
+      }
     } else if (activeTab === 'files') {
       const fileInput = document.getElementById('company-file-input')
       fileInput?.click()
@@ -91,7 +96,7 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
   }[] = [
     {
       id: 'schemas',
-      label: 'Schémas',
+      label: 'Général',
       icon: <Landmark size={14} className="opacity-70" />,
     },
     {
@@ -380,10 +385,12 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
           whileTap={{ scale: 0.94 }}
           title={
             activeTab === 'schemas'
-              ? "Ajouter une règle d'entreprise"
+              ? "Ajouter un bloc au schéma de l'entreprise"
               : activeTab === 'files'
                 ? 'Importer un justificatif ou une facture'
-                : "Ajouter un acteur à l'arborescence"
+                : activeTab === 'rules'
+                  ? "Ajouter une règle d'entreprise"
+                  : "Ajouter un acteur à l'arborescence"
           }
           className="flex items-center justify-center w-10 h-10 rounded-full bg-[#111827] text-white shadow-md hover:bg-black transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/40"
         >

@@ -12,7 +12,7 @@ import { CompanyControlBar } from './CompanyControlBar'
 import { RestrictedAccessCard } from './RestrictedAccessCard'
 import { EntityIdentityBanner } from './EntityIdentityBanner'
 import { RevolutCashflowWidget } from './RevolutCashflowWidget'
-import { EntityRulesWidget } from './EntityRulesWidget'
+import { CompanySchemaNetworkView } from './CompanySchemaNetworkView'
 import { CompanyFilesView } from './CompanyFilesView'
 import { CompanyRulesTabView } from './CompanyRulesTabView'
 import { GroupFlowNetworkView } from './GroupFlowNetworkView'
@@ -56,7 +56,12 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
         theme={theme}
         onContextAction={() => {
           if (activeTab === 'schemas') {
-            setIsNewRuleModalOpen(true)
+            const addBlockBtn = document.getElementById('company-schema-add-block-btn')
+            if (addBlockBtn) {
+              addBlockBtn.click()
+            } else {
+              setIsNewRuleModalOpen(true)
+            }
           } else if (activeTab === 'files') {
             const input = document.getElementById('company-file-input')
             input?.click()
@@ -104,7 +109,7 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
       {/* Main Workspace based on active tab */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <AnimatePresence mode="wait">
-          {/* TAB 1: SCHÉMAS */}
+          {/* TAB 1: GÉNÉRAL */}
           {activeTab === 'schemas' && (
             <motion.div
               key="schemas-tab"
@@ -117,10 +122,10 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
               {/* Identity Banner */}
               <EntityIdentityBanner theme={theme} />
 
-              {/* 2-column Grid: Left Revolut Pro Trésorerie / Right Règles Entreprise */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-2">
+              {/* 2-column Grid: Left Revolut Pro Trésorerie / Right Schéma interactif propre à l'entreprise */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-2 flex-1">
                 <RevolutCashflowWidget theme={theme} />
-                <EntityRulesWidget theme={theme} />
+                <CompanySchemaNetworkView theme={theme} />
               </div>
             </motion.div>
           )}
