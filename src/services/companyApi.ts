@@ -1,5 +1,5 @@
 import type { FlowModel } from '../fiscal/types'
-import { API_BASE_URL } from './roadmapApi'
+import { getApiBaseUrl } from './apiConfig'
 import type {
   ArborescenceEdge,
   ArborescenceNode,
@@ -80,6 +80,13 @@ export interface ApiArborescenceState {
   updatedAt?: string
 }
 
+export interface ApiCompanySchemaState {
+  entityId: string
+  nodes: ArborescenceNode[]
+  edges: ArborescenceEdge[]
+  updatedAt?: string
+}
+
 async function requestCompanyJson<T>(
   path: string,
   init: RequestInit = {}
@@ -90,15 +97,16 @@ async function requestCompanyJson<T>(
     ...(init.headers as Record<string, string> | undefined),
   }
 
+  const baseUrl = getApiBaseUrl()
   let response: Response
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers,
     })
   } catch (err) {
     throw new CompanyApiError(
-      'Serveur API inaccessible (http://localhost:3001/api). Vérifiez que nexus-erp-api est démarré.',
+      `Serveur API inaccessible (${baseUrl}). Vérifiez que l'API ERP/Nextcloud est démarrée.`,
       0,
       err
     )
@@ -224,7 +232,7 @@ export const companyApi = {
       const xhr = new XMLHttpRequest()
       xhr.open(
         'POST',
-        `${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/files/upload`
+        `${getApiBaseUrl()}/companies/${encodeURIComponent(companyId)}/files/upload`
       )
 
       xhr.upload.onprogress = (event) => {
@@ -288,7 +296,7 @@ export const companyApi = {
   },
 
   getCompanyFileDownloadUrl(companyId: string, filename: string): string {
-    return `${API_BASE_URL}/companies/${encodeURIComponent(companyId)}/files/${encodeURIComponent(filename)}/download`
+    return `${getApiBaseUrl()}/companies/${encodeURIComponent(companyId)}/files/${encodeURIComponent(filename)}/download`
   },
 
   async downloadCompanyFile(companyId: string, filename: string): Promise<void> {
@@ -339,5 +347,28 @@ export const companyApi = {
       method: 'PUT',
       body: JSON.stringify(payload),
     })
+  },
+
+  // 5. Schéma interactif propre à chaque société (.schema.json)
+  fetchCompanySchema(companyId: string): Promise<ApiCompanySchemaState> {
+    return requestCompanyJson<ApiCompanySchemaState>(
+      `/companies/${encodeURIComponent(companyId)}/schema`
+    )
+  },
+
+  saveCompanySchema(
+    companyId: string,
+    payload: {
+      nodes: ArborescenceNode[]
+      edges: ArborescenceEdge[]
+    }
+  ): Promise<ApiCompanySchemaState> {
+    return requestCompanyJson<ApiCompanySchemaState>(
+      `/companies/${encodeURIComponent(companyId)}/schema`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }
+    )
   },
 }

@@ -1,4 +1,8 @@
-import type { CompanyEntity } from '../types/company'
+import type {
+  ArborescenceEdge,
+  ArborescenceNode,
+  CompanyEntity,
+} from '../types/company'
 import type {
   InvoiceClient,
   InvoiceIssuer,
@@ -10,6 +14,7 @@ export const HIDDEN_CLIENTS_FILENAME = '.nexus-clients.json'
 const clientsKey = (entityId: string) => `nexus_company_clients_${entityId}`
 const localDocsKey = (entityId: string) => `nexus_company_local_docs_${entityId}`
 const issuerKey = (entityId: string) => `nexus_company_issuer_${entityId}`
+const schemaKey = (entityId: string) => `nexus_company_schema_${entityId}`
 
 export const companyLocalStore = {
   // --- Clients (strictly scoped per company entityId) ---
@@ -111,6 +116,42 @@ export const companyLocalStore = {
       localStorage.setItem(issuerKey(entityId), JSON.stringify(issuer))
     } catch {
       // ignore
+    }
+  },
+
+  // --- Per-company interactive schema cache (offline fallback) ---
+  getCompanySchema(
+    entityId: string
+  ): { nodes: ArborescenceNode[]; edges: ArborescenceEdge[]; updatedAt?: string } | null {
+    try {
+      const raw = localStorage.getItem(schemaKey(entityId))
+      if (!raw) return null
+      const parsed = JSON.parse(raw) as {
+        nodes?: ArborescenceNode[]
+        edges?: ArborescenceEdge[]
+        updatedAt?: string
+      }
+      if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+        return {
+          nodes: parsed.nodes,
+          edges: parsed.edges,
+          updatedAt: parsed.updatedAt,
+        }
+      }
+      return null
+    } catch {
+      return null
+    }
+  },
+
+  saveCompanySchema(
+    entityId: string,
+    schema: { nodes: ArborescenceNode[]; edges: ArborescenceEdge[]; updatedAt?: string }
+  ): void {
+    try {
+      localStorage.setItem(schemaKey(entityId), JSON.stringify(schema))
+    } catch {
+      // ignore quota error
     }
   },
 

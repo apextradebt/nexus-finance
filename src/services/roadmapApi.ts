@@ -1,10 +1,7 @@
-const RAW_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
-).replace(/\/+$/, '')
+import { getApiBaseUrl } from './apiConfig'
 
-export const API_BASE_URL = RAW_BASE_URL.endsWith('/api')
-  ? RAW_BASE_URL
-  : `${RAW_BASE_URL}/api`
+export { getApiBaseUrl }
+export const API_BASE_URL = getApiBaseUrl()
 
 const FRENCH_MONTHS: Record<string, number> = {
   jan: 0,
@@ -213,15 +210,16 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
     ...(init.headers as Record<string, string> | undefined),
   }
 
+  const baseUrl = getApiBaseUrl()
   let response: Response
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers,
     })
   } catch (err) {
     throw new RoadmapApiError(
-      'Serveur API inaccessible (http://localhost:3001/api). Vérifiez que nexus-erp-api est démarré.',
+      `Serveur API inaccessible (${baseUrl}). Vérifiez que l'API ERP/Nextcloud est démarrée.`,
       0,
       err
     )
@@ -399,7 +397,7 @@ export const roadmapApi = {
 
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open('POST', `${API_BASE_URL}/projects/${projectId}/files/upload`)
+      xhr.open('POST', `${getApiBaseUrl()}/projects/${projectId}/files/upload`)
 
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable && onProgress) {
@@ -449,7 +447,7 @@ export const roadmapApi = {
     projectId: number | string,
     filename: string
   ): string {
-    return `${API_BASE_URL}/projects/${projectId}/files/${encodeURIComponent(filename)}/download`
+    return `${getApiBaseUrl()}/projects/${projectId}/files/${encodeURIComponent(filename)}/download`
   },
 
   async downloadProjectFile(
