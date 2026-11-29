@@ -30,6 +30,15 @@ export interface UseAppUpdaterReturn {
   openBanner: () => void
 }
 
+function formatUpdaterError(err: unknown, fallback: string): string {
+  if (typeof err === 'string' && err.trim().length > 0) return err
+  if (err instanceof Error && err.message) return err.message
+  if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string') {
+    return err.message
+  }
+  return fallback
+}
+
 function detectTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 }
@@ -112,8 +121,7 @@ export function useAppUpdater(): UseAppUpdaterReturn {
           }
         }
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'Erreur inconnue lors de la vérification.'
+        const message = formatUpdaterError(err, 'Erreur inconnue lors de la vérification.')
         setError(message)
         if (manual) {
           setStatus('error')
@@ -163,8 +171,7 @@ export function useAppUpdater(): UseAppUpdaterReturn {
       const { relaunch } = await import('@tauri-apps/plugin-process')
       await relaunch()
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Échec du téléchargement ou de l'installation."
+      const message = formatUpdaterError(err, "Échec du téléchargement ou de l'installation.")
       setError(message)
       setStatus('error')
     }
