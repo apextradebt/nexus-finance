@@ -9,7 +9,6 @@ interface LeftSidebarDockProps {
   updateStatus?: UpdateStatus
   updateVersion?: string
   onUpdateClick?: () => void
-  avatarUrl?: string
   isProfileActive?: boolean
   onProfileClick?: () => void
   isSettingsActive?: boolean
@@ -26,7 +25,6 @@ export const LeftSidebarDock: React.FC<LeftSidebarDockProps> = ({
   updateStatus,
   updateVersion,
   onUpdateClick,
-  avatarUrl,
   isProfileActive,
   onProfileClick,
   isSettingsActive,
@@ -39,7 +37,6 @@ export const LeftSidebarDock: React.FC<LeftSidebarDockProps> = ({
     >
       <ProfileAndAlertsStack
         theme={theme}
-        avatarUrl={avatarUrl}
         isProfileActive={isProfileActive}
         onProfileClick={onProfileClick}
       />

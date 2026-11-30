@@ -1,5 +1,4 @@
 import React from 'react'
-import { UserAvatarBadge } from './UserAvatarBadge'
 import { NotificationBellButton } from './NotificationBellButton'
 
 interface ProfileAndAlertsStackProps {
@@ -15,9 +14,6 @@ interface ProfileAndAlertsStackProps {
  */
 export const ProfileAndAlertsStack: React.FC<ProfileAndAlertsStackProps> = ({
   theme = 'light',
-  avatarUrl,
-  isProfileActive = false,
-  onProfileClick,
 }) => {
   const isDark = theme === 'dark'
 
@@ -28,7 +24,6 @@ export const ProfileAndAlertsStack: React.FC<ProfileAndAlertsStackProps> = ({
         : 'bg-white/80 shadow-[0_4px_20px_rgba(0,0,0,0.07)]'
         }`}
     >
-      <UserAvatarBadge src={avatarUrl} isActive={isProfileActive} onClick={onProfileClick} />
       <NotificationBellButton count={3} theme={theme} />
     </div>
   )
