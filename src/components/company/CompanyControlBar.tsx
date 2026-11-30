@@ -1,6 +1,6 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import { BookOpen, FileText, Landmark, Network, Plus } from 'lucide-react'
+import { BookOpen, FileText, Landmark, Plus } from 'lucide-react'
 import { useCompany } from '../../context/CompanyContext'
 import { RoleSelectorDropdown } from './controls/RoleSelectorDropdown'
 import { EntitySelectorDropdown } from './controls/EntitySelectorDropdown'
@@ -11,13 +11,13 @@ interface CompanyControlBarProps {
 }
 
 const TABS: {
-  id: 'général' | 'files' | 'rules' | 'arborescence globale'
+  id: 'général' | 'files' | 'rules'
   label: string
   icon: React.ReactNode
 }[] = [
     {
       id: 'général',
-      label: 'général',
+      label: 'Général',
       icon: <Landmark size={14} className="opacity-70" />,
     },
     {
@@ -25,16 +25,10 @@ const TABS: {
       label: 'Files',
       icon: <FileText size={14} className="opacity-70" />,
     },
-
     {
       id: 'rules',
       label: 'Règles',
       icon: <BookOpen size={14} className="opacity-70" />,
-    },
-    {
-      id: 'arborescence globale',
-      label: 'arborescence globale',
-      icon: <Network size={14} className="opacity-70" />,
     },
   ]
 
@@ -67,8 +61,6 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
       setIsNewRuleModalOpen(true)
     } else if (activeTab === 'files') {
       document.getElementById('company-file-input')?.click()
-    } else if (activeTab === 'arborescence globale') {
-      document.getElementById('arborescence-add-actor-btn')?.click()
     } else if (activeTab === 'rules') {
       document.getElementById('company-add-fiscal-rule-btn')?.click()
     }
@@ -137,9 +129,7 @@ export const CompanyControlBar: React.FC<CompanyControlBarProps> = ({
               ? "Ajouter un bloc au schéma de l'entreprise"
               : activeTab === 'files'
                 ? 'Importer un justificatif ou une facture'
-                : activeTab === 'rules'
-                  ? "Ajouter une règle d'entreprise"
-                  : "Ajouter un acteur à l'arborescence"
+                : "Ajouter une règle d'entreprise"
           }
           className="flex items-center justify-center w-10 h-10 rounded-full bg-[#111827] text-white shadow-md hover:bg-black transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/40"
         >

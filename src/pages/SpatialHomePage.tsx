@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { TopNavBar } from '../components/navigation/top/TopNavBar'
 import { LeftSidebarDock } from '../components/navigation/sidebar/LeftSidebarDock'
 import { CompanyView, HudViewportFrame, RoadmapView, SpatialBackground } from '../components'
+import { ArborescenceView } from '../components/company/ArborescenceView'
 import { SettingsView } from '../components/settings/SettingsView'
 import { UpdateNotification } from '../components/updater/UpdateNotification'
 import { RoadmapProvider } from '../context/RoadmapContext'
@@ -10,9 +11,9 @@ import { useAppUpdater } from '../hooks/useAppUpdater'
 import LoggedOutScreen from '../components/profile/LoggedOutScreen'
 import ProfileDashboard from '../components/profile/ProfileDashboard'
 
-const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
-type ActiveScreen = 'home' | 'roadmap' | 'company' | 'settings' | 'profile'
-const NAV_INDEX_TO_SCREEN: ActiveScreen[] = ['home', 'roadmap', 'company']
+const NAV_ITEMS = ['Home', 'Roadmap', 'Company', 'Arborescence']
+type ActiveScreen = 'home' | 'roadmap' | 'company' | 'arborescence' | 'settings' | 'profile'
+const NAV_INDEX_TO_SCREEN: ActiveScreen[] = ['home', 'roadmap', 'company', 'arborescence']
 
 interface ProfileViewProps {
   theme?: 'light' | 'dark'
@@ -95,6 +96,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
                 {activeScreen === 'company' ? (
                   <CompanyView theme={theme} />
+                ) : activeScreen === 'arborescence' ? (
+                  <ArborescenceView theme={theme} />
                 ) : activeScreen === 'roadmap' ? (
                   <RoadmapView theme={theme} />
                 ) : activeScreen === 'settings' ? (

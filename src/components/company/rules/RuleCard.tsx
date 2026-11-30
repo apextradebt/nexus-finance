@@ -1,6 +1,10 @@
 import { motion } from 'framer-motion'
-import { Trash2 } from 'lucide-react'
-import { RULE_STATUS_META, type FiscalRuleItem } from '../../../data/fiscalRulesCatalog'
+import { CalendarClock, ExternalLink, Trash2 } from 'lucide-react'
+import {
+  getRuleValidityInfo,
+  RULE_STATUS_META,
+  type FiscalRuleItem,
+} from '../../../data/fiscalRulesCatalog'
 
 interface RuleCardProps {
   rule: FiscalRuleItem
@@ -10,6 +14,22 @@ interface RuleCardProps {
 
 export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
   const meta = RULE_STATUS_META[rule.status]
+  const validity = getRuleValidityInfo(rule.validUntil)
+
+  const validityStyle = {
+    ok: isDark
+      ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60'
+      : 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    warn: isDark
+      ? 'bg-amber-950/60 text-amber-300 border-amber-800/60'
+      : 'bg-amber-50 text-amber-700 border-amber-200',
+    expired: isDark
+      ? 'bg-rose-950/70 text-rose-300 border-rose-800/60'
+      : 'bg-rose-50 text-rose-700 border-rose-200',
+    permanent: isDark
+      ? 'bg-slate-800 text-slate-300 border-slate-700'
+      : 'bg-slate-100 text-slate-600 border-slate-200',
+  }[validity.tone]
 
   return (
     <motion.div
@@ -80,6 +100,44 @@ export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
       >
         {rule.description}
       </p>
+
+      {/* Source officielle & Validité restante */}
+      <div
+        className={`mt-3 pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+          isDark ? 'border-slate-700/60' : 'border-slate-100'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          {rule.sourceUrl ? (
+            <a
+              href={rule.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-medium text-indigo-500 hover:text-indigo-400 hover:underline truncate"
+            >
+              <ExternalLink size={11} className="shrink-0" />
+              <span className="truncate">
+                {rule.sourceLabel || rule.sourceUrl}
+              </span>
+            </a>
+          ) : (
+            <span className="text-slate-400">Source non renseignée</span>
+          )}
+        </div>
+
+        <span
+          title={validity.detail}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${validityStyle}`}
+        >
+          <CalendarClock size={11} />
+          <span>{validity.label}</span>
+          {rule.validUntil && (
+            <span className="opacity-75 font-normal">
+              ({rule.validUntil.split('-').reverse().join('/')})
+            </span>
+          )}
+        </span>
+      </div>
     </motion.div>
   )
 }

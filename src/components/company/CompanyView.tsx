@@ -15,10 +15,6 @@ import { RevolutCashflowWidget } from './RevolutCashflowWidget'
 import { CompanySchemaNetworkView } from './CompanySchemaNetworkView'
 import { CompanyFilesView } from './CompanyFilesView'
 import { CompanyRulesTabView } from './CompanyRulesTabView'
-import { GroupFlowNetworkView } from './GroupFlowNetworkView'
-import { TaxOptimizationSimulator } from './TaxOptimizationSimulator'
-import { PanneauFlux } from './flux/PanneauFlux'
-import { FicheAssocie } from './flux/FicheAssocie'
 import { NewEntityModal } from './modal/NewEntityModal'
 import { AddRuleModal } from './modal/AddRuleModal'
 
@@ -52,7 +48,7 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
   return (
     <div className="relative flex-1 flex flex-col min-w-0 h-full p-4 sm:p-6 overflow-hidden space-y-4">
       {/* Top Company Control Bar (Tabs + Entity Selector + Action '+' + Demo Role Switcher) */}
-      *
+
 
 
       <CompanyControlBar
@@ -68,14 +64,6 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
           } else if (activeTab === 'files') {
             const input = document.getElementById('company-file-input')
             input?.click()
-          } else if (activeTab === 'arborescence globale') {
-            const addBtn = document.getElementById('arborescence-add-actor-btn')
-            if (addBtn) {
-              addBtn.click()
-            } else {
-              const sim = document.getElementById('simulation-amount-input')
-              sim?.focus()
-            }
           } else if (activeTab === 'rules') {
             const addRuleBtn = document.getElementById('company-add-fiscal-rule-btn')
             addRuleBtn?.click()
@@ -146,37 +134,7 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
             </motion.div>
           )}
 
-          {/* TAB 3: ARBORESCENCE */}
-          {activeTab === 'arborescence globale' && (
-            <motion.div
-              key="arborescence-tab"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 overflow-y-auto lg:overflow-hidden pr-1 custom-scrollbar"
-            >
-              {/* Schéma : occupe toute la hauteur disponible sur grand écran (zoom et mini-carte visibles) */}
-              <div className="flex-1 min-w-0 min-h-[460px] lg:min-h-0 flex flex-col">
-                <GroupFlowNetworkView theme={theme} />
-              </div>
-
-              {/* Droite : gestion des flux (et l'ancien comparatif mère-fille, replié) */}
-              <div className="w-full lg:w-[420px] flex-shrink-0 flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-1 lg:pb-2">
-                <PanneauFlux theme={theme} />
-                <details className="group">
-                  <summary className="cursor-pointer text-[11px] font-semibold text-slate-400 hover:text-slate-600 px-2 py-1">
-                    Comparatif rapide mère-fille vs sortie directe
-                  </summary>
-                  <div className="mt-2">
-                    <TaxOptimizationSimulator theme={theme} />
-                  </div>
-                </details>
-              </div>
-            </motion.div>
-          )}
-
-          {/* TAB 4: RÈGLES */}
+          {/* TAB 3: RÈGLES */}
           {activeTab === 'rules' && (
             <motion.div
               key="rules-tab"
@@ -230,7 +188,6 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
       {/* Modals */}
       <NewEntityModal theme={theme} />
       <AddRuleModal theme={theme} />
-      <FicheAssocie theme={theme} />
     </div>
   )
 }
