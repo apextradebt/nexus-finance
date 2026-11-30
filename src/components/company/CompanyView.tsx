@@ -52,10 +52,13 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
   return (
     <div className="relative flex-1 flex flex-col min-w-0 h-full p-4 sm:p-6 overflow-hidden space-y-4">
       {/* Top Company Control Bar (Tabs + Entity Selector + Action '+' + Demo Role Switcher) */}
+      *
+
+
       <CompanyControlBar
         theme={theme}
         onContextAction={() => {
-          if (activeTab === 'schemas') {
+          if (activeTab === 'général') {
             const addBlockBtn = document.getElementById('company-schema-add-block-btn')
             if (addBlockBtn) {
               addBlockBtn.click()
@@ -65,7 +68,7 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
           } else if (activeTab === 'files') {
             const input = document.getElementById('company-file-input')
             input?.click()
-          } else if (activeTab === 'arborescence') {
+          } else if (activeTab === 'arborescence globale') {
             const addBtn = document.getElementById('arborescence-add-actor-btn')
             if (addBtn) {
               addBtn.click()
@@ -83,11 +86,10 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
       {/* Nextcloud API Warning Banner if offline */}
       {apiError && (
         <div
-          className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border text-xs ${
-            isDark
-              ? 'bg-rose-950/60 border-rose-800/70 text-rose-200'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
+          className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border text-xs ${isDark
+            ? 'bg-rose-950/60 border-rose-800/70 text-rose-200'
+            : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
         >
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle size={15} className="text-rose-500 flex-shrink-0" />
@@ -110,7 +112,7 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <AnimatePresence mode="wait">
           {/* TAB 1: GÉNÉRAL */}
-          {activeTab === 'schemas' && (
+          {activeTab === 'général' && (
             <motion.div
               key="schemas-tab"
               initial={{ opacity: 0, y: 6 }}
@@ -145,7 +147,7 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
           )}
 
           {/* TAB 3: ARBORESCENCE */}
-          {activeTab === 'arborescence' && (
+          {activeTab === 'arborescence globale' && (
             <motion.div
               key="arborescence-tab"
               initial={{ opacity: 0, y: 6 }}
@@ -199,11 +201,10 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
               initial={{ opacity: 0, y: 14, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.96 }}
-              className={`pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-medium backdrop-blur-xl ${
-                isDark
-                  ? 'bg-slate-900/95 border-slate-700 text-slate-100'
-                  : 'bg-white/95 border-slate-200 text-slate-800'
-              }`}
+              className={`pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-medium backdrop-blur-xl ${isDark
+                ? 'bg-slate-900/95 border-slate-700 text-slate-100'
+                : 'bg-white/95 border-slate-200 text-slate-800'
+                }`}
             >
               {toast.type === 'success' ? (
                 <CheckCircle2 size={14} className="text-emerald-500 flex-shrink-0" />

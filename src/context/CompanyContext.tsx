@@ -223,8 +223,8 @@ interface CompanyContextType {
   hasAccess: boolean
 
   // Navigation tab inside Company screen
-  activeTab: 'schemas' | 'files' | 'arborescence' | 'rules'
-  setActiveTab: (tab: 'schemas' | 'files' | 'arborescence' | 'rules') => void
+  activeTab: 'général' | 'files' | 'arborescence globale' | 'rules'
+  setActiveTab: (tab: 'général' | 'files' | 'rules' | 'arborescence globale') => void
 
   // Entities
   entities: CompanyEntity[]
@@ -334,8 +334,8 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [userRole, setUserRole] = useState<UserRole>('GERANT')
   const [activeTab, setActiveTab] = useState<
-    'schemas' | 'files' | 'arborescence' | 'rules'
-  >('schemas')
+    'général' | 'files' | 'arborescence globale' | 'rules'
+  >('général')
 
   const [entities, setEntities] = useState<CompanyEntity[]>(() =>
     CompanyService.getEntities()
@@ -450,7 +450,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
           mappedEntities.some((e) => e.id === curr)
             ? curr
             : (mappedEntities.find((e) => e.id === 'ent-sas-info') ??
-                mappedEntities[0]).id
+              mappedEntities[0]).id
         )
       }
 

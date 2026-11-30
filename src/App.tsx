@@ -1,7 +1,7 @@
-import { SpatialHomePage } from './pages/SpatialHomePage'
+import { ProfileView } from './pages'
 
 function App() {
-  return <SpatialHomePage />
+  return <ProfileView theme="light" />
 }
 
 export default App
