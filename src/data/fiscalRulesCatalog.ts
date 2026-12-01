@@ -34,6 +34,7 @@ export interface FiscalRuleItem {
   /** Date ISO YYYY-MM-DD de fin de validité / révision annuelle (optionnelle : vide = permanente) */
   validUntil?: string
   isCustom?: boolean
+  isBossRule?: boolean
 }
 
 export interface RuleValidityInfo {
@@ -389,6 +390,7 @@ export const DEFAULT_FISCAL_RULES: FiscalRuleItem[] = [
 ]
 
 const CUSTOM_RULES_STORAGE_KEY = 'nexus_fiscal_rules_custom_v1'
+const HIDDEN_DEFAULT_RULES_KEY = 'nexus_fiscal_rules_hidden_v1'
 
 export function loadCustomFiscalRules(): FiscalRuleItem[] {
   try {
@@ -404,6 +406,25 @@ export function loadCustomFiscalRules(): FiscalRuleItem[] {
 export function saveCustomFiscalRules(rules: FiscalRuleItem[]): void {
   try {
     localStorage.setItem(CUSTOM_RULES_STORAGE_KEY, JSON.stringify(rules))
+  } catch {
+    // ignore
+  }
+}
+
+export function loadHiddenDefaultRuleIds(): string[] {
+  try {
+    const raw = localStorage.getItem(HIDDEN_DEFAULT_RULES_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as string[]
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function saveHiddenDefaultRuleIds(ids: string[]): void {
+  try {
+    localStorage.setItem(HIDDEN_DEFAULT_RULES_KEY, JSON.stringify(ids))
   } catch {
     // ignore
   }

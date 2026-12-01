@@ -27,6 +27,7 @@ import {
 } from '../../services/apiConfig'
 import { useRoadmap } from '../../context/RoadmapContext'
 import { useCompany } from '../../context/CompanyContext'
+import { LocalApiInstallerCard } from './LocalApiInstallerCard'
 
 export interface AppSettings {
   language: 'fr' | 'en'
@@ -150,6 +151,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } else {
       setConnectionState('error')
       setConnectionMessage(result.error ?? 'Impossible de joindre le serveur API.')
+    }
+
+    await Promise.all([refreshProjects(), refreshCompanies()])
+  }
+
+  const handleApplyLocalApiUrl = async (localUrl: string) => {
+    const normalized = setApiBaseUrl(localUrl)
+    setApiUrlInput(normalized)
+    setActiveApiUrl(normalized)
+    setConnectionState('connecting')
+    setConnectionMessage(null)
+
+    const result = await testApiConnection(normalized)
+    setConnectionLatency(result.latencyMs)
+
+    if (result.ok) {
+      setConnectionState('connected')
+      setConnectionMessage(
+        `API locale connectée (${result.latencyMs} ms). Données synchronisées.`
+      )
+      setSavedNotice(true)
+      window.setTimeout(() => setSavedNotice(false), 2200)
+    } else {
+      setConnectionState('error')
+      setConnectionMessage(
+        result.error ??
+          'Adresse locale enregistrée — démarrez ERP-API puis cliquez sur « Enregistrer et reconnecter ».'
+      )
     }
 
     await Promise.all([refreshProjects(), refreshCompanies()])
@@ -556,6 +585,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
         </div>
+
+        {/* Installation locale ERP-API + Docker / Nextcloud */}
+        <LocalApiInstallerCard
+          theme={theme}
+          onApplyLocalApiUrl={(url) => void handleApplyLocalApiUrl(url)}
+        />
       </div>
     </motion.div>
   )

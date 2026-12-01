@@ -5,11 +5,12 @@ import {
   RULE_STATUS_META,
   type FiscalRuleItem,
 } from '../../../data/fiscalRulesCatalog'
+import { openExternalUrl } from '../../../utils/openExternalUrl'
 
 interface RuleCardProps {
   rule: FiscalRuleItem
   isDark: boolean
-  onDelete: (id: string) => void
+  onDelete: (rule: FiscalRuleItem) => void
 }
 
 export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
@@ -55,6 +56,11 @@ export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
               Personnalisée
             </span>
           )}
+          {rule.isBossRule && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-500">
+              Légifrance · API
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -80,16 +86,15 @@ export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
                 {act}
               </span>
             ))}
-          {rule.isCustom && (
-            <button
-              type="button"
-              onClick={() => onDelete(rule.id)}
-              title="Supprimer cette règle"
-              className="p-1 rounded-lg text-slate-400 hover:text-rose-500 cursor-pointer"
-            >
-              <Trash2 size={13} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => onDelete(rule)}
+            title="Supprimer cette règle"
+            aria-label={`Supprimer ${rule.title}`}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+          >
+            <Trash2 size={13} />
+          </button>
         </div>
       </div>
 
@@ -113,7 +118,11 @@ export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
               href={rule.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-medium text-indigo-500 hover:text-indigo-400 hover:underline truncate"
+              onClick={(e) => {
+                e.preventDefault()
+                void openExternalUrl(rule.sourceUrl!)
+              }}
+              className="inline-flex items-center gap-1.5 font-medium text-indigo-500 hover:text-indigo-400 hover:underline truncate cursor-pointer"
             >
               <ExternalLink size={11} className="shrink-0" />
               <span className="truncate">
