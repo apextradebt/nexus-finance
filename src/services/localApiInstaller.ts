@@ -4,7 +4,7 @@ export type HostOs = 'windows' | 'linux' | 'macos'
 
 export interface LocalApiInstallConfig {
   installDir: string
-  repoUrl: string
+  localZipPath: string
   apiPort: number
   frontendUrl: string
   nextcloudUrl: string
@@ -19,7 +19,7 @@ export interface LocalApiInstallConfig {
 
 export const getDefaultInstallConfig = (os: HostOs): LocalApiInstallConfig => ({
   installDir: os === 'windows' ? '%USERPROFILE%\\nexus-erp-api' : '~/nexus-erp-api',
-  repoUrl: 'https://github.com/apextradebt/ERP-API.git',
+  localZipPath: '',
   apiPort: 3001,
   frontendUrl: 'http://localhost:5173,http://tauri.localhost,https://tauri.localhost',
   nextcloudUrl: 'http://localhost:8080',
@@ -34,6 +34,15 @@ export const getDefaultInstallConfig = (os: HostOs): LocalApiInstallConfig => ({
 
 export const isTauriDesktop = (): boolean =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+export const detectBundledApiZipPath = async (): Promise<string | null> => {
+  if (!isTauriDesktop()) return null
+  try {
+    return await invoke<string | null>('get_bundled_api_zip_path')
+  } catch {
+    return null
+  }
+}
 
 export const detectHostOs = async (): Promise<HostOs> => {
   if (isTauriDesktop()) {
@@ -52,34 +61,37 @@ export const detectHostOs = async (): Promise<HostOs> => {
   return 'linux'
 }
 
+const safeTrim = (value: string | undefined | null, fallback = ''): string =>
+  (value ?? '').trim() || fallback
+
 /** Échappe une valeur pour une chaîne littérale PowerShell entre apostrophes ('...') */
-const psSingleQuote = (value: string): string => `'${value.replace(/'/g, "''")}'`
+const psSingleQuote = (value: string): string => `'${(value ?? '').replace(/'/g, "''")}'`
 
 /** Échappe une valeur pour une chaîne littérale Bash entre apostrophes ('...') */
-const shSingleQuote = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`
+const shSingleQuote = (value: string): string => `'${(value ?? '').replace(/'/g, `'\\''`)}'`
 
 export const buildPowerShellInstallScript = (config: LocalApiInstallConfig): string => {
   const port = Number.isFinite(config.apiPort) && config.apiPort > 0 ? Math.trunc(config.apiPort) : 3001
 
   return `<#
   Nexus Finance — Installateur local ERP-API (Windows PowerShell)
-  Généré depuis l'écran Réglages de Nexus Finance.
+  Installation directe depuis l'archive ZIP locale (sans Git, sans SSH, sans token).
 #>
 $ErrorActionPreference = "Stop"
 
-$RawInstallDir       = ${psSingleQuote(config.installDir.trim() || '%USERPROFILE%\\nexus-erp-api')}
+$RawInstallDir       = ${psSingleQuote(safeTrim(config.installDir, '%USERPROFILE%\\nexus-erp-api'))}
 $InstallDir          = [System.Environment]::ExpandEnvironmentVariables($RawInstallDir)
-$RepoUrl             = ${psSingleQuote(config.repoUrl.trim() || 'https://github.com/apextradebt/ERP-API.git')}
+$LocalZipPath        = ${psSingleQuote(safeTrim(config.localZipPath))}
 $ApiPort             = ${port}
-$FrontendUrl         = ${psSingleQuote(config.frontendUrl.trim() || 'http://localhost:5173,http://tauri.localhost,https://tauri.localhost')}
-$NextcloudUrl        = ${psSingleQuote(config.nextcloudUrl.trim() || 'http://localhost:8080')}
-$NextcloudUser       = ${psSingleQuote(config.nextcloudUser.trim() || 'nextcloud')}
-$NextcloudPassword   = ${psSingleQuote(config.nextcloudPassword)}
-$NextcloudRootFolder = ${psSingleQuote(config.nextcloudRootFolder.trim() || '/NEXUS-ERP/Projects')}
-$PisteClientId       = ${psSingleQuote(config.pisteClientId.trim())}
-$PisteClientSecret   = ${psSingleQuote(config.pisteClientSecret.trim())}
-$PisteEnv            = ${psSingleQuote(config.pisteEnv)}
-$AutoStartApi        = $${config.autoStartApi ? 'true' : 'false'}
+$FrontendUrl         = ${psSingleQuote(safeTrim(config.frontendUrl, 'http://localhost:5173,http://tauri.localhost,https://tauri.localhost'))}
+$NextcloudUrl        = ${psSingleQuote(safeTrim(config.nextcloudUrl, 'http://localhost:8080'))}
+$NextcloudUser       = ${psSingleQuote(safeTrim(config.nextcloudUser, 'nextcloud'))}
+$NextcloudPassword   = ${psSingleQuote(config.nextcloudPassword ?? '')}
+$NextcloudRootFolder = ${psSingleQuote(safeTrim(config.nextcloudRootFolder, '/NEXUS-ERP/Projects'))}
+$PisteClientId       = ${psSingleQuote(safeTrim(config.pisteClientId))}
+$PisteClientSecret   = ${psSingleQuote(safeTrim(config.pisteClientSecret))}
+$PisteEnv            = ${psSingleQuote(config.pisteEnv ?? 'production')}
+$AutoStartApi        = $${config.autoStartApi !== false ? 'true' : 'false'}
 
 function Write-Step($msg) {
     Write-Host ""
@@ -113,11 +125,9 @@ function Ensure-Winget($cmd, $wingetId, $label) {
 Write-Host ""
 Write-Host "  NEXUS FINANCE — Installation locale ERP-API (Windows)" -ForegroundColor Magenta
 Write-Host "  Dossier : $InstallDir" -ForegroundColor Gray
-Write-Host "  Dépôt   : $RepoUrl" -ForegroundColor Gray
 Write-Host "  API     : http://localhost:$ApiPort/api" -ForegroundColor Gray
 
-Write-Step "1/6 — Vérification des prérequis (Git, Node.js, Docker)"
-if (-not (Ensure-Winget "git" "Git.Git" "Git")) { throw "Git est requis." }
+Write-Step "1/6 — Vérification des prérequis (Node.js, Docker)"
 if (-not (Ensure-Winget "node" "OpenJS.NodeJS.LTS" "Node.js LTS")) { throw "Node.js est requis." }
 
 $dockerJustInstalled = $false
@@ -153,16 +163,40 @@ if ($dockerReady) {
     if ($dockerJustInstalled) { Write-Warn "Relancez l'installation une fois Docker Desktop prêt." }
 }
 
-Write-Step "2/6 — Clonage / mise à jour du dépôt ERP-API"
-if (Test-Path (Join-Path $InstallDir ".git")) {
-    Write-Ok "Dépôt déjà présent — mise à jour (git pull)..."
-    Push-Location $InstallDir
-    try { git pull --ff-only } catch { Write-Warn "git pull ignoré." }
-    Pop-Location
-} else {
+Write-Step "2/6 — Extraction de l'archive ERP-API (ZIP)"
+if ([string]::IsNullOrWhiteSpace($LocalZipPath) -or -not (Test-Path $LocalZipPath)) {
+    $autoCandidates = @(
+        (Join-Path $PSScriptRoot "erp-api.zip"),
+        (Join-Path $PSScriptRoot "ERP-API-main.zip"),
+        (Join-Path $PSScriptRoot "..\\ERP-API-main.zip")
+    )
+    foreach ($cand in $autoCandidates) {
+        if (Test-Path $cand) { $LocalZipPath = (Resolve-Path $cand).Path; break }
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($LocalZipPath) -or -not (Test-Path $LocalZipPath)) {
+    Write-Err "Archive ZIP introuvable. Placez 'erp-api.zip' ou 'ERP-API-main.zip' à côté du script ou renseignez son chemin dans les Réglages."
+    throw "Archive ERP-API (.zip) introuvable."
+}
+
+$tempBase   = Join-Path $env:TEMP ("nexus-erp-api-" + [System.Guid]::NewGuid().ToString("N"))
+$extractDir = Join-Path $tempBase "extracted"
+New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+
+try {
+    Write-Ok "Archive ZIP détectée : $LocalZipPath"
+    Write-Host "  Décompression en cours..." -ForegroundColor Gray
+    Expand-Archive -Path $LocalZipPath -DestinationPath $extractDir -Force
+
+    $subDirs = Get-ChildItem -Path $extractDir -Directory
+    if ($subDirs.Count -eq 1) { $sourceDir = $subDirs[0].FullName } else { $sourceDir = $extractDir }
+
     if (-not (Test-Path $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null }
-    git clone $RepoUrl $InstallDir
-    Write-Ok "Dépôt cloné dans $InstallDir."
+    Copy-Item -Path (Join-Path $sourceDir "*") -Destination $InstallDir -Recurse -Force
+    Write-Ok "Fichiers extraits dans $InstallDir."
+} finally {
+    if (Test-Path $tempBase) { Remove-Item -Path $tempBase -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 Write-Step "3/6 — Installation des dépendances npm"
@@ -261,28 +295,28 @@ Pop-Location
 
 export const buildBashInstallScript = (config: LocalApiInstallConfig): string => {
   const port = Number.isFinite(config.apiPort) && config.apiPort > 0 ? Math.trunc(config.apiPort) : 3001
-  const rawDir = (config.installDir.trim() || '~/nexus-erp-api').replace(/^~(?=\/|$)/, '$HOME')
+  const rawDir = safeTrim(config.installDir, '~/nexus-erp-api').replace(/^~(?=\/|$)/, '$HOME')
 
   return `#!/usr/bin/env bash
 # ==============================================================================
 # Nexus Finance — Installateur local ERP-API (Linux / macOS)
-# Généré depuis l'écran Réglages de Nexus Finance.
+# Installation directe depuis l'archive ZIP locale (sans Git, sans SSH, sans token).
 # ==============================================================================
 set -euo pipefail
 
 RAW_INSTALL_DIR=${shSingleQuote(rawDir)}
 INSTALL_DIR="\${RAW_INSTALL_DIR/\\$HOME/$HOME}"
-REPO_URL=${shSingleQuote(config.repoUrl.trim() || 'https://github.com/apextradebt/ERP-API.git')}
+LOCAL_ZIP_PATH=${shSingleQuote(safeTrim(config.localZipPath))}
 API_PORT=${port}
-FRONTEND_URL=${shSingleQuote(config.frontendUrl.trim() || 'http://localhost:5173,http://tauri.localhost,https://tauri.localhost')}
-NEXTCLOUD_URL=${shSingleQuote(config.nextcloudUrl.trim() || 'http://localhost:8080')}
-NEXTCLOUD_USER=${shSingleQuote(config.nextcloudUser.trim() || 'nextcloud')}
-NEXTCLOUD_PASSWORD=${shSingleQuote(config.nextcloudPassword)}
-NEXTCLOUD_ROOT_FOLDER=${shSingleQuote(config.nextcloudRootFolder.trim() || '/NEXUS-ERP/Projects')}
-PISTE_CLIENT_ID=${shSingleQuote(config.pisteClientId.trim())}
-PISTE_CLIENT_SECRET=${shSingleQuote(config.pisteClientSecret.trim())}
-PISTE_ENV=${shSingleQuote(config.pisteEnv)}
-AUTO_START_API=${config.autoStartApi ? '1' : '0'}
+FRONTEND_URL=${shSingleQuote(safeTrim(config.frontendUrl, 'http://localhost:5173,http://tauri.localhost,https://tauri.localhost'))}
+NEXTCLOUD_URL=${shSingleQuote(safeTrim(config.nextcloudUrl, 'http://localhost:8080'))}
+NEXTCLOUD_USER=${shSingleQuote(safeTrim(config.nextcloudUser, 'nextcloud'))}
+NEXTCLOUD_PASSWORD=${shSingleQuote(config.nextcloudPassword ?? '')}
+NEXTCLOUD_ROOT_FOLDER=${shSingleQuote(safeTrim(config.nextcloudRootFolder, '/NEXUS-ERP/Projects'))}
+PISTE_CLIENT_ID=${shSingleQuote(safeTrim(config.pisteClientId))}
+PISTE_CLIENT_SECRET=${shSingleQuote(safeTrim(config.pisteClientSecret))}
+PISTE_ENV=${shSingleQuote(config.pisteEnv ?? 'production')}
+AUTO_START_API=${config.autoStartApi !== false ? '1' : '0'}
 
 step() {
   echo ""
@@ -303,19 +337,18 @@ fi
 echo ""
 echo "  NEXUS FINANCE — Installation locale ERP-API (Linux / macOS)"
 echo "  Dossier : $INSTALL_DIR"
-echo "  Dépôt   : $REPO_URL"
 echo "  API     : http://localhost:$API_PORT/api"
 
-step "1/6 — Vérification des prérequis (Git, Node.js, Docker)"
-if ! has_cmd git; then
-  warn "Installation de Git..."
-  if has_cmd apt-get; then $SUDO apt-get update -y && $SUDO apt-get install -y git curl ca-certificates
-  elif has_cmd dnf; then $SUDO dnf install -y git curl
-  elif has_cmd pacman; then $SUDO pacman -Sy --noconfirm git curl
-  elif has_cmd brew; then brew install git
-  else err "Installez Git manuellement."; exit 1; fi
+step "1/6 — Vérification des prérequis (unzip, Node.js, Docker)"
+if ! has_cmd unzip; then
+  warn "Installation de unzip..."
+  if has_cmd apt-get; then $SUDO apt-get update -y && $SUDO apt-get install -y unzip curl ca-certificates
+  elif has_cmd dnf; then $SUDO dnf install -y unzip curl
+  elif has_cmd pacman; then $SUDO pacman -Sy --noconfirm unzip curl
+  elif has_cmd brew; then brew install unzip
+  else err "Installez unzip manuellement."; exit 1; fi
 fi
-ok "Git disponible ($(git --version))."
+ok "unzip disponible."
 
 if ! has_cmd node || ! has_cmd npm; then
   warn "Installation de Node.js LTS..."
@@ -357,15 +390,39 @@ else
   warn "Le démon Docker ne répond pas encore."
 fi
 
-step "2/6 — Clonage / mise à jour du dépôt ERP-API"
-if [ -d "$INSTALL_DIR/.git" ]; then
-  ok "Dépôt déjà présent — mise à jour (git pull)..."
-  (cd "$INSTALL_DIR" && git pull --ff-only) || warn "git pull ignoré."
-else
-  mkdir -p "$(dirname "$INSTALL_DIR")"
-  git clone "$REPO_URL" "$INSTALL_DIR"
-  ok "Dépôt cloné dans $INSTALL_DIR."
+step "2/6 — Extraction de l'archive ERP-API (ZIP)"
+SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+if [ -z "$LOCAL_ZIP_PATH" ] || [ ! -f "$LOCAL_ZIP_PATH" ]; then
+  for cand in "$SCRIPT_DIR/erp-api.zip" "$SCRIPT_DIR/ERP-API-main.zip" "$SCRIPT_DIR/../ERP-API-main.zip"; do
+    if [ -f "$cand" ]; then
+      LOCAL_ZIP_PATH="$cand"
+      break
+    fi
+  done
 fi
+
+if [ -z "$LOCAL_ZIP_PATH" ] || [ ! -f "$LOCAL_ZIP_PATH" ]; then
+  err "Archive ZIP introuvable. Placez 'erp-api.zip' ou 'ERP-API-main.zip' à côté du script ou renseignez son chemin dans les Réglages."
+  exit 1
+fi
+
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+EXTRACT_DIR="$TMP_DIR/extracted"
+mkdir -p "$EXTRACT_DIR"
+
+ok "Archive ZIP détectée : $LOCAL_ZIP_PATH"
+unzip -q -o "$LOCAL_ZIP_PATH" -d "$EXTRACT_DIR"
+
+SOURCE_DIR="$EXTRACT_DIR"
+SUBDIRS=("$EXTRACT_DIR"/*)
+if [ "\${#SUBDIRS[@]}" -eq 1 ] && [ -d "\${SUBDIRS[0]}" ]; then
+  SOURCE_DIR="\${SUBDIRS[0]}"
+fi
+
+mkdir -p "$INSTALL_DIR"
+cp -a "$SOURCE_DIR"/. "$INSTALL_DIR"/
+ok "Fichiers extraits dans $INSTALL_DIR."
 
 step "3/6 — Installation des dépendances npm"
 (cd "$INSTALL_DIR" && npm install)

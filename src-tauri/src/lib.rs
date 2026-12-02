@@ -1,9 +1,53 @@
 use std::fs;
+use std::path::PathBuf;
 use std::process::Command;
+use tauri::path::BaseDirectory;
+use tauri::Manager;
 
 #[tauri::command]
 fn get_host_os() -> &'static str {
     std::env::consts::OS
+}
+
+fn strip_windows_unc_prefix(path: &PathBuf) -> String {
+    let s = path.to_string_lossy().to_string();
+    #[cfg(target_os = "windows")]
+    if let Some(stripped) = s.strip_prefix(r"\\?\") {
+        return stripped.to_string();
+    }
+    s
+}
+
+#[tauri::command]
+fn get_bundled_api_zip_path(app: tauri::AppHandle) -> Option<String> {
+    if let Ok(res_path) = app
+        .path()
+        .resolve("resources/erp-api.zip", BaseDirectory::Resource)
+    {
+        if res_path.exists() {
+            return Some(strip_windows_unc_prefix(&res_path));
+        }
+    }
+
+    // Fallbacks en mode développement local (cargo tauri dev)
+    if let Ok(cwd) = std::env::current_dir() {
+        let candidates = [
+            cwd.join("resources").join("erp-api.zip"),
+            cwd.join("src-tauri").join("resources").join("erp-api.zip"),
+            cwd.join("..").join("ERP-API").join("ERP-API-main.zip"),
+            cwd.join("..").join("..").join("ERP-API").join("ERP-API-main.zip"),
+        ];
+        for candidate in candidates {
+            if candidate.exists() {
+                if let Ok(canon) = fs::canonicalize(&candidate) {
+                    return Some(strip_windows_unc_prefix(&canon));
+                }
+                return Some(strip_windows_unc_prefix(&candidate));
+            }
+        }
+    }
+
+    None
 }
 
 #[tauri::command]
@@ -33,21 +77,21 @@ fn launch_local_api_installer(script_content: String, extension: String) -> Resu
 
     #[cfg(target_os = "windows")]
     {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x00000010;
+
         if ext != "ps1" {
             return Err("Utilisez le script PowerShell (.ps1) sous Windows.".to_string());
         }
-        Command::new("cmd")
+        Command::new("powershell.exe")
             .args([
-                "/C",
-                "start",
-                "Nexus ERP-API Installer",
-                "powershell.exe",
                 "-NoExit",
                 "-ExecutionPolicy",
                 "Bypass",
                 "-File",
                 &path_str,
             ])
+            .creation_flags(CREATE_NEW_CONSOLE)
             .spawn()
             .map_err(|e| format!("Impossible d'ouvrir PowerShell : {e}"))?;
         return Ok(path_str);
@@ -115,6 +159,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
             get_host_os,
+            get_bundled_api_zip_path,
             launch_local_api_installer
         ])
         .setup(|app| {

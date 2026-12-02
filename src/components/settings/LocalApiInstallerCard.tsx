@@ -13,6 +13,7 @@ import {
   Link2,
 } from 'lucide-react'
 import {
+  detectBundledApiZipPath,
   detectHostOs,
   downloadLocalApiInstallScript,
   getDefaultInstallConfig,
@@ -46,14 +47,17 @@ export const LocalApiInstallerCard: React.FC<LocalApiInstallerCardProps> = ({
   } | null>(null)
 
   useEffect(() => {
-    void detectHostOs().then((detected) => {
-      setHostOs(detected)
-      setConfig((prev) => ({
-        ...prev,
-        installDir:
-          detected === 'windows' ? '%USERPROFILE%\\nexus-erp-api' : '~/nexus-erp-api',
-      }))
-    })
+    void Promise.all([detectHostOs(), detectBundledApiZipPath()]).then(
+      ([detectedOs, bundledZip]) => {
+        setHostOs(detectedOs)
+        setConfig((prev) => ({
+          ...prev,
+          installDir:
+            detectedOs === 'windows' ? '%USERPROFILE%\\nexus-erp-api' : '~/nexus-erp-api',
+          localZipPath: bundledZip ?? prev.localZipPath,
+        }))
+      }
+    )
   }, [])
 
   const cardBg = isDark
@@ -123,19 +127,27 @@ export const LocalApiInstallerCard: React.FC<LocalApiInstallerCardProps> = ({
               Installation locale de l'API (ERP-API + Docker / Nextcloud)
             </h2>
             <p className={`text-xs ${subtleText}`}>
-              Clone <span className="font-mono">ERP-API</span>, installe Git / Node.js / Docker &amp; Docker Compose, configure Nextcloud + <span className="font-mono">.env</span> et lance l'API dans un terminal.
+              Décompresse l'archive ZIP <span className="font-mono">ERP-API</span> intégrée, installe Node.js / Docker &amp; Docker Compose, configure Nextcloud + <span className="font-mono">.env</span> et lance l'API dans un terminal.
             </p>
           </div>
         </div>
 
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-            isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
-          }`}
-        >
-          <Container size={12} className="text-violet-500" />
-          OS détecté : {hostOs === 'windows' ? 'Windows (PowerShell)' : hostOs === 'macos' ? 'macOS (Bash)' : 'Linux (Bash)'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {config.localZipPath && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 size={12} />
+              Archive ZIP intégrée (sans token)
+            </span>
+          )}
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            <Container size={12} className="text-violet-500" />
+            OS : {hostOs === 'windows' ? 'Windows (PowerShell)' : hostOs === 'macos' ? 'macOS (Bash)' : 'Linux (Bash)'}
+          </span>
+        </div>
       </div>
 
       {/* Résumé des étapes automatisées */}
@@ -143,9 +155,9 @@ export const LocalApiInstallerCard: React.FC<LocalApiInstallerCardProps> = ({
         <div className="flex items-start gap-2">
           <FolderGit2 size={14} className="mt-0.5 shrink-0 text-indigo-500" />
           <div>
-            <p className="font-semibold">1. Dépôt &amp; Dépendances</p>
+            <p className="font-semibold">1. Archive ZIP &amp; Dépendances</p>
             <p className={`text-[11px] ${subtleText}`}>
-              Git clone ERP-API + <span className="font-mono">npm install</span>
+              Extraction du ZIP local + <span className="font-mono">npm install</span>
             </p>
           </div>
         </div>
@@ -237,19 +249,20 @@ export const LocalApiInstallerCard: React.FC<LocalApiInstallerCardProps> = ({
           }`}
         >
           {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          Variables avancées (.env : dépôt Git, Nextcloud, PISTE Légifrance)
+          Variables avancées (.env : archive ZIP, Nextcloud, PISTE Légifrance)
         </button>
 
         {showAdvanced && (
           <div className={`mt-3 grid grid-cols-1 gap-3 rounded-2xl border p-4 sm:grid-cols-2 ${innerBg}`}>
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold">
-                URL du dépôt Git ERP-API
+                Chemin de l'archive ZIP locale (détecté automatiquement)
               </label>
               <input
                 type="text"
-                value={config.repoUrl}
-                onChange={(e) => updateField('repoUrl', e.target.value)}
+                value={config.localZipPath ?? ''}
+                onChange={(e) => updateField('localZipPath', e.target.value)}
+                placeholder="Détecté automatiquement dans les ressources de l'application"
                 spellCheck={false}
                 className={inputCls}
               />
@@ -397,11 +410,7 @@ export const LocalApiInstallerCard: React.FC<LocalApiInstallerCardProps> = ({
           ) : (
             <Terminal size={14} />
           )}
-          {launching
-            ? 'Ouverture du terminal...'
-            : tauri
-              ? 'Installer et lancer dans le terminal'
-              : 'Télécharger le script d’installation'}
+          {launching ? 'Ouverture du terminal...' : 'Lancer dans le terminal'}
         </button>
       </div>
     </section>
