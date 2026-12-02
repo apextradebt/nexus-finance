@@ -1,7 +1,20 @@
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Calendar, Edit3, Check, X, UserPlus, Users } from 'lucide-react'
+import {
+  Building2,
+  Calendar,
+  Edit3,
+  Check,
+  ExternalLink,
+  Euro,
+  X,
+  UserPlus,
+  Users,
+} from 'lucide-react'
 import { useRoadmap } from '../../context/RoadmapContext'
+import { useCompany } from '../../context/CompanyContext'
+import { PROJECT_CATEGORY_META } from '../../types/roadmap'
+import { openExternalUrl } from '../../utils/openExternalUrl'
 
 interface ProjectContextBannerProps {
   theme?: 'light' | 'dark'
@@ -17,6 +30,7 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
     teamMembers,
     setIsManageMembersOpen,
   } = useRoadmap()
+  const { entities } = useCompany()
 
   const [currentProjId, setCurrentProjId] = useState(activeProject?.id ?? '')
   const [isEditingDesc, setIsEditingDesc] = useState(false)
@@ -137,6 +151,63 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
               En cours
             </span>
           </div>
+
+          {/* Badges Entreprise / Type / Budget / Lien externe */}
+          {(activeProject.companyId ||
+            activeProject.category ||
+            activeProject.budget !== undefined ||
+            activeProject.externalUrl) && (
+            <div className="mb-2.5 flex flex-wrap items-center gap-2">
+              {activeProject.companyId && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    isDark
+                      ? 'border-slate-700 bg-slate-800/80 text-slate-200'
+                      : 'border-slate-200 bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  <Building2 size={11} className="text-indigo-500" />
+                  {entities.find((e) => e.id === activeProject.companyId)?.name ??
+                    activeProject.companyId}
+                </span>
+              )}
+
+              {activeProject.category && PROJECT_CATEGORY_META[activeProject.category] && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    PROJECT_CATEGORY_META[activeProject.category].badgeClass
+                  }`}
+                >
+                  {PROJECT_CATEGORY_META[activeProject.category].label}
+                </span>
+              )}
+
+              {activeProject.budget !== undefined && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    isDark
+                      ? 'bg-slate-800 text-slate-200'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  <Euro size={11} className="text-emerald-500" />
+                  {activeProject.budget.toLocaleString('fr-FR')} €
+                </span>
+              )}
+
+              {activeProject.externalUrl && (
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(activeProject.externalUrl!)}
+                  className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-500/25 dark:text-indigo-300 cursor-pointer"
+                  title={activeProject.externalUrl}
+                >
+                  <ExternalLink size={11} />
+                  Ouvrir le lien / l'annonce
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Editable description */}
           {isEditingDesc ? (

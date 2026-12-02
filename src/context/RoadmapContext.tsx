@@ -155,11 +155,26 @@ interface RoadmapContextType {
     name: string,
     description: string,
     color?: string,
-    members?: string[]
+    members?: string[],
+    companyId?: string,
+    extra?: {
+      category?: import('../types/roadmap').ProjectCategory
+      externalUrl?: string
+      budget?: number
+    }
   ) => Promise<Project | null>
   updateProject: (
     projectId: string,
-    updates: { title?: string; description?: string; members?: string[]; color?: string }
+    updates: {
+      title?: string
+      description?: string
+      members?: string[]
+      color?: string
+      companyId?: string
+      category?: import('../types/roadmap').ProjectCategory
+      externalUrl?: string
+      budget?: number
+    }
   ) => Promise<void>
   updateProjectDescription: (projectId: string, description: string) => Promise<void>
   toggleProjectMember: (projectId: string, memberId: string) => Promise<void>
@@ -318,6 +333,10 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
       teamMemberIds: (p.members ?? []).map((m) => m.uid),
       progress: p.progress,
       folderPath: p.folderPath,
+      companyId: p.companyId,
+      category: p.category,
+      externalUrl: p.externalUrl,
+      budget: p.budget,
     }
   }, [])
 
@@ -574,7 +593,13 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
       name: string,
       description: string,
       color = '6366F1',
-      members?: string[]
+      members?: string[],
+      companyId?: string,
+      extra?: {
+        category?: import('../types/roadmap').ProjectCategory
+        externalUrl?: string
+        budget?: number
+      }
     ): Promise<Project | null> => {
       try {
         const created = await roadmapApi.createProject({
@@ -582,6 +607,10 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
           description,
           color,
           members,
+          companyId,
+          category: extra?.category,
+          externalUrl: extra?.externalUrl,
+          budget: extra?.budget,
         })
         mergeMembers(created.members ?? [])
         const mapped = mapApiProject(created)
@@ -605,6 +634,10 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         description?: string
         members?: string[]
         color?: string
+        companyId?: string
+        category?: import('../types/roadmap').ProjectCategory
+        externalUrl?: string
+        budget?: number
       }
     ) => {
       try {

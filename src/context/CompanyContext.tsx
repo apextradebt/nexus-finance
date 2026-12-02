@@ -7,6 +7,7 @@ import React, {
   useCallback,
   useRef,
 } from 'react'
+import { getUtilisateur } from '../services/session'
 import type {
   UserRole,
   CompanyEntity,
@@ -433,42 +434,61 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
     setApiError(null)
 
     try {
+      const currentUser = getUtilisateur()
+      const isAdmin = Boolean(currentUser?.admin)
+
       const [apiCompanies, apiArbo] = await Promise.all([
         companyApi.fetchCompanies(),
-        companyApi.fetchArborescence(),
+        isAdmin ? companyApi.fetchArborescence() : Promise.resolve(null),
       ])
 
-      const mappedEntities = apiCompanies.map(mapApiCompanyToEntity)
-      const allRules = apiCompanies.flatMap((c) => c.rules ?? [])
-      const allTxs = apiCompanies.flatMap((c) => c.transactions ?? [])
+      const allMappedEntities = apiCompanies.map(mapApiCompanyToEntity)
+      const allowedSet = !isAdmin
+        ? new Set((currentUser?.entreprises ?? []).map((x) => x.toLowerCase()))
+        : null
+      const mappedEntities = allowedSet
+        ? allMappedEntities.filter(
+            (e) =>
+              allowedSet.has(e.id.toLowerCase()) ||
+              allowedSet.has(e.name.toLowerCase()),
+          )
+        : allMappedEntities
 
-      if (mappedEntities.length > 0) {
-        setEntities(mappedEntities)
-        setRules(allRules)
-        setTransactions(allTxs)
-        setActiveEntityIdState((curr) =>
-          mappedEntities.some((e) => e.id === curr)
-            ? curr
-            : (mappedEntities.find((e) => e.id === 'ent-sas-info') ??
-              mappedEntities[0]).id
-        )
-      }
+      const allowedIds = new Set(mappedEntities.map((e) => e.id))
+      const allRules = apiCompanies
+        .filter((c) => allowedIds.has(c.id))
+        .flatMap((c) => c.rules ?? [])
+      const allTxs = apiCompanies
+        .filter((c) => allowedIds.has(c.id))
+        .flatMap((c) => c.transactions ?? [])
 
-      const simAmt = apiArbo.simulationAmount ?? 100000
-      setSimulationAmountState(simAmt)
-      setArborescenceNodes(apiArbo.nodes)
-      setArborescenceEdges(apiArbo.edges)
-      setLastSavedArborescenceAt(apiArbo.updatedAt ?? null)
-      const modele = normaliserModele(apiArbo.flowModel)
-      setFlowModelState(modele)
-      latestArboRef.current = {
-        nodes: apiArbo.nodes,
-        edges: apiArbo.edges,
-        simulationAmount: simAmt,
-        flowModel: modele,
+      setEntities(mappedEntities)
+      setRules(allRules)
+      setTransactions(allTxs)
+      setActiveEntityIdState((curr) =>
+        mappedEntities.some((e) => e.id === curr)
+          ? curr
+          : (mappedEntities.find((e) => e.id === 'ent-sas-info') ??
+              mappedEntities[0])?.id ?? ''
+      )
+
+      if (apiArbo) {
+        const simAmt = apiArbo.simulationAmount ?? 100000
+        setSimulationAmountState(simAmt)
+        setArborescenceNodes(apiArbo.nodes)
+        setArborescenceEdges(apiArbo.edges)
+        setLastSavedArborescenceAt(apiArbo.updatedAt ?? null)
+        const modele = normaliserModele(apiArbo.flowModel)
+        setFlowModelState(modele)
+        latestArboRef.current = {
+          nodes: apiArbo.nodes,
+          edges: apiArbo.edges,
+          simulationAmount: simAmt,
+          flowModel: modele,
+        }
+        arboLoadedFromServerRef.current = true
+        setArborescenceVersion((v) => v + 1)
       }
-      arboLoadedFromServerRef.current = true
-      setArborescenceVersion((v) => v + 1)
     } catch (err) {
       const msg = getErrorMessage(
         err,

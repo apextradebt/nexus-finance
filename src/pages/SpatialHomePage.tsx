@@ -11,12 +11,17 @@ import { useAppUpdater } from '../hooks/useAppUpdater'
 import EcranConnexion from '../components/auth/EcranConnexion'
 import EcranChangementMotDePasse from '../components/auth/EcranChangementMotDePasse'
 import { AdminUsersView } from '../components/admin/AdminUsersView'
-import { deconnecter, getUtilisateur, SESSION_CHANGED_EVENT } from '../services/session'
+import {
+  deconnecter,
+  getUtilisateur,
+  rafraichirProfilSession,
+  SESSION_CHANGED_EVENT,
+} from '../services/session'
 import ProfileDashboard from '../components/profile/ProfileDashboard'
 
-const BASE_NAV_ITEMS = ['Home', 'Roadmap', 'Company', 'Arborescence']
+const BASE_NAV_ITEMS = ['Home', 'Roadmap', 'Company']
 type ActiveScreen = 'home' | 'roadmap' | 'company' | 'arborescence' | 'admin' | 'settings' | 'profile'
-const BASE_NAV_SCREENS: ActiveScreen[] = ['home', 'roadmap', 'company', 'arborescence']
+const BASE_NAV_SCREENS: ActiveScreen[] = ['home', 'roadmap', 'company']
 
 interface ProfileViewProps {
   theme?: 'light' | 'dark'
@@ -58,12 +63,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   }
 
   useEffect(() => {
+    if (utilisateur?.sub) {
+      void rafraichirProfilSession()
+    }
+  }, [utilisateur?.sub])
+
+  useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
 
-  const navItems = utilisateur?.admin ? [...BASE_NAV_ITEMS, 'Admin'] : BASE_NAV_ITEMS
+  const navItems = utilisateur?.admin
+    ? [...BASE_NAV_ITEMS, 'Arborescence', 'Admin']
+    : BASE_NAV_ITEMS
   const navScreens: ActiveScreen[] = utilisateur?.admin
-    ? [...BASE_NAV_SCREENS, 'admin']
+    ? [...BASE_NAV_SCREENS, 'arborescence', 'admin']
     : BASE_NAV_SCREENS
   const activeNavIndex = navScreens.indexOf(activeScreen)
 
@@ -142,11 +155,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
                 {activeScreen === 'company' ? (
                   <CompanyView theme={theme} />
-                ) : activeScreen === 'arborescence' ? (
+                ) : activeScreen === 'arborescence' && utilisateur.admin ? (
                   <ArborescenceView theme={theme} />
                 ) : activeScreen === 'roadmap' ? (
                   <RoadmapView theme={theme} />
-                ) : activeScreen === 'admin' ? (
+                ) : activeScreen === 'admin' && utilisateur.admin ? (
                   <AdminUsersView theme={theme} />
                 ) : activeScreen === 'settings' ? (
                   <SettingsView

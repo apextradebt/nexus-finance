@@ -1,3 +1,4 @@
+import type { ProjectCategory } from '../types/roadmap'
 import { apiFetch } from './session'
 import { getApiBaseUrl } from './apiConfig'
 
@@ -89,6 +90,10 @@ export interface ApiProject {
   members: ApiProjectMember[]
   progress: number
   folderPath: string
+  companyId?: string
+  category?: ProjectCategory
+  externalUrl?: string
+  budget?: number
 }
 
 export interface CreateProjectPayload {
@@ -96,6 +101,10 @@ export interface CreateProjectPayload {
   description?: string
   color?: string
   members?: string[]
+  companyId?: string
+  category?: ProjectCategory
+  externalUrl?: string
+  budget?: number
 }
 
 export interface UpdateProjectPayload {
@@ -103,6 +112,10 @@ export interface UpdateProjectPayload {
   description?: string
   color?: string
   members?: string[]
+  companyId?: string
+  category?: ProjectCategory
+  externalUrl?: string
+  budget?: number
 }
 
 export interface ApiTag {
