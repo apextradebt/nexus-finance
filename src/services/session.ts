@@ -10,6 +10,7 @@ export interface UtilisateurConnecte {
   sub: string
   nom: string
   admin: boolean
+  doitChangerMotDePasse?: boolean
 }
 
 interface SessionEnregistree {
@@ -106,6 +107,48 @@ export async function connecter(identifiant: string, motDePasse: string): Promis
   } catch {
     throw new ConnexionError("Impossible d'enregistrer la session sur cet appareil.")
   }
+  notifier()
+  return data.utilisateur
+}
+
+export async function changerMotDePasse(nouveauMotDePasse: string): Promise<UtilisateurConnecte> {
+  const apiUrl = getApiBaseUrl()
+  let response: Response
+  try {
+    response = await apiFetch(`${apiUrl}/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nouveauMotDePasse }),
+    })
+  } catch {
+    throw new ConnexionError(`Serveur injoignable (${apiUrl}).`)
+  }
+
+  if (!response.ok) {
+    let message = `Impossible de modifier le mot de passe (erreur ${response.status}).`
+    try {
+      const corps = (await response.json()) as { message?: string | string[] }
+      if (corps?.message) {
+        message = Array.isArray(corps.message) ? corps.message.join(', ') : corps.message
+      }
+    } catch {
+      // Non JSON
+    }
+    throw new ConnexionError(message)
+  }
+
+  const data = (await response.json()) as {
+    jeton: string
+    expireDans: number
+    utilisateur: UtilisateurConnecte
+  }
+  const session: SessionEnregistree = {
+    jeton: data.jeton,
+    utilisateur: data.utilisateur,
+    expireLe: Date.now() + data.expireDans * 1000,
+    apiUrl,
+  }
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
   notifier()
   return data.utilisateur
 }

@@ -9,12 +9,14 @@ import { RoadmapProvider } from '../context/RoadmapContext'
 import { CompanyProvider } from '../context/CompanyContext'
 import { useAppUpdater } from '../hooks/useAppUpdater'
 import EcranConnexion from '../components/auth/EcranConnexion'
+import EcranChangementMotDePasse from '../components/auth/EcranChangementMotDePasse'
+import { AdminUsersView } from '../components/admin/AdminUsersView'
 import { deconnecter, getUtilisateur, SESSION_CHANGED_EVENT } from '../services/session'
 import ProfileDashboard from '../components/profile/ProfileDashboard'
 
-const NAV_ITEMS = ['Home', 'Roadmap', 'Company', 'Arborescence']
-type ActiveScreen = 'home' | 'roadmap' | 'company' | 'arborescence' | 'settings' | 'profile'
-const NAV_INDEX_TO_SCREEN: ActiveScreen[] = ['home', 'roadmap', 'company', 'arborescence']
+const BASE_NAV_ITEMS = ['Home', 'Roadmap', 'Company', 'Arborescence']
+type ActiveScreen = 'home' | 'roadmap' | 'company' | 'arborescence' | 'admin' | 'settings' | 'profile'
+const BASE_NAV_SCREENS: ActiveScreen[] = ['home', 'roadmap', 'company', 'arborescence']
 
 interface ProfileViewProps {
   theme?: 'light' | 'dark'
@@ -59,10 +61,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     document.documentElement.classList.toggle('dark', theme === 'dark')
   }, [theme])
 
-  const activeNavIndex = NAV_INDEX_TO_SCREEN.indexOf(activeScreen)
+  const navItems = utilisateur?.admin ? [...BASE_NAV_ITEMS, 'Admin'] : BASE_NAV_ITEMS
+  const navScreens: ActiveScreen[] = utilisateur?.admin
+    ? [...BASE_NAV_SCREENS, 'admin']
+    : BASE_NAV_SCREENS
+  const activeNavIndex = navScreens.indexOf(activeScreen)
 
   const handleNavSelect = (index: number) => {
-    setActiveScreen(NAV_INDEX_TO_SCREEN[index] ?? 'home')
+    setActiveScreen(navScreens[index] ?? 'home')
   }
 
   const handleUpdateIconClick = () => {
@@ -79,6 +85,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <SpatialBackground theme={theme} />
         <HudViewportFrame theme={theme}>
           <EcranConnexion theme={theme} message={messageConnexion} />
+        </HudViewportFrame>
+      </>
+    )
+  }
+
+  if (utilisateur.doitChangerMotDePasse) {
+    return (
+      <>
+        <SpatialBackground theme={theme} />
+        <HudViewportFrame theme={theme}>
+          <EcranChangementMotDePasse theme={theme} nomUtilisateur={utilisateur.nom} />
         </HudViewportFrame>
       </>
     )
@@ -104,7 +121,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           {(
             <>
               <TopNavBar
-                navItems={NAV_ITEMS}
+                navItems={navItems}
                 activeNavIndex={activeNavIndex}
                 onNavSelect={handleNavSelect}
                 theme={theme}
@@ -129,6 +146,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   <ArborescenceView theme={theme} />
                 ) : activeScreen === 'roadmap' ? (
                   <RoadmapView theme={theme} />
+                ) : activeScreen === 'admin' ? (
+                  <AdminUsersView theme={theme} />
                 ) : activeScreen === 'settings' ? (
                   <SettingsView
                     theme={theme}
