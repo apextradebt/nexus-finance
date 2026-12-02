@@ -112,10 +112,17 @@ export async function testApiConnection(
   const timeout = window.setTimeout(() => controller.abort(), 8000)
 
   try {
-    const response = await fetch(`${targetUrl}/projects`, {
+    // /health est public ; une ancienne API sans connexion ne l'a pas : on teste alors /projects
+    let response = await fetch(`${targetUrl}/health`, {
       method: 'GET',
       signal: controller.signal,
     })
+    if (response.status === 404) {
+      response = await fetch(`${targetUrl}/projects`, {
+        method: 'GET',
+        signal: controller.signal,
+      })
+    }
     const latencyMs = Math.round(performance.now() - startedAt)
 
     if (!response.ok) {

@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getApiBaseUrl } from './apiConfig'
 import type { EntityType } from '../types/company'
 import type { RuleStatus } from '../data/fiscalRulesCatalog'
@@ -112,9 +113,9 @@ export function saveCachedBossRules(data: {
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const baseUrl = getApiBaseUrl()
-  const res = await fetch(`${baseUrl}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
+  const res = await apiFetch(`${baseUrl}${path}`, {
     ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers as Record<string, string> | undefined) },
   })
   if (!res.ok) {
     throw new Error(`Erreur API (${res.status}) sur ${baseUrl}${path}`)

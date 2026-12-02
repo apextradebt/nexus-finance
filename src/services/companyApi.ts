@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import type { FlowModel } from '../fiscal/types'
 import { getApiBaseUrl } from './apiConfig'
 import type {
@@ -100,7 +101,7 @@ async function requestCompanyJson<T>(
   const baseUrl = getApiBaseUrl()
   let response: Response
   try {
-    response = await fetch(`${baseUrl}${path}`, {
+    response = await apiFetch(`${baseUrl}${path}`, {
       ...init,
       headers,
     })
@@ -301,7 +302,7 @@ export const companyApi = {
 
   async downloadCompanyFile(companyId: string, filename: string): Promise<void> {
     const url = this.getCompanyFileDownloadUrl(companyId, filename)
-    const response = await fetch(url)
+    const response = await apiFetch(url)
     if (!response.ok) {
       throw new CompanyApiError(
         `Échec du téléchargement de ${filename}`,

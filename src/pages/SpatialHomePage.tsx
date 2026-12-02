@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { TopNavBar } from '../components/navigation/top/TopNavBar'
 import { LeftSidebarDock } from '../components/navigation/sidebar/LeftSidebarDock'
 import { CompanyView, HudViewportFrame, RoadmapView, SpatialBackground } from '../components'
@@ -8,7 +8,8 @@ import { UpdateNotification } from '../components/updater/UpdateNotification'
 import { RoadmapProvider } from '../context/RoadmapContext'
 import { CompanyProvider } from '../context/CompanyContext'
 import { useAppUpdater } from '../hooks/useAppUpdater'
-import LoggedOutScreen from '../components/profile/LoggedOutScreen'
+import EcranConnexion from '../components/auth/EcranConnexion'
+import { deconnecter, getUtilisateur, SESSION_CHANGED_EVENT } from '../services/session'
 import ProfileDashboard from '../components/profile/ProfileDashboard'
 
 const NAV_ITEMS = ['Home', 'Roadmap', 'Company', 'Arborescence']
@@ -25,9 +26,34 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onLogout,
 }) => {
   const [theme, setTheme] = useState<'light' | 'dark'>(initialTheme)
-  const [isLoggedOut, setIsLoggedOut] = useState(false)
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('home')
   const updater = useAppUpdater()
+
+  // Session : l'application ne s'affiche (et ne charge ses données) qu'une fois connecté
+  const [utilisateur, setUtilisateur] = useState(getUtilisateur)
+  const [messageConnexion, setMessageConnexion] = useState<string | null>(null)
+  const deconnexionVolontaire = useRef(false)
+  useEffect(() => {
+    const surChangement = () => {
+      const u = getUtilisateur()
+      setUtilisateur((avant) => {
+        if (avant && !u && !deconnexionVolontaire.current)
+          setMessageConnexion('Votre session a expiré. Reconnectez-vous.')
+        if (u) setMessageConnexion(null)
+        deconnexionVolontaire.current = false
+        return u
+      })
+      if (u) setActiveScreen('home')
+    }
+    window.addEventListener(SESSION_CHANGED_EVENT, surChangement)
+    return () => window.removeEventListener(SESSION_CHANGED_EVENT, surChangement)
+  }, [])
+  const setIsLoggedOut = (loggedOut: boolean) => {
+    if (!loggedOut) return
+    deconnexionVolontaire.current = true
+    setMessageConnexion('Vous êtes déconnecté.')
+    deconnecter()
+  }
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -47,6 +73,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   }
 
+  if (!utilisateur) {
+    return (
+      <>
+        <SpatialBackground theme={theme} />
+        <HudViewportFrame theme={theme}>
+          <EcranConnexion theme={theme} message={messageConnexion} />
+        </HudViewportFrame>
+      </>
+    )
+  }
+
   return (
     <RoadmapProvider>
       <CompanyProvider>
@@ -64,15 +101,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             onDismiss={updater.dismissBanner}
           />
 
-          {isLoggedOut ? (
-            <LoggedOutScreen
-              theme={theme}
-              onReconnect={() => {
-                setIsLoggedOut(false)
-                setActiveScreen('home')
-              }}
-            />
-          ) : (
+          {(
             <>
               <TopNavBar
                 navItems={NAV_ITEMS}

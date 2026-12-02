@@ -1,3 +1,4 @@
+import { apiFetch } from './session'
 import { getApiBaseUrl } from './apiConfig'
 
 export { getApiBaseUrl }
@@ -213,7 +214,7 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   const baseUrl = getApiBaseUrl()
   let response: Response
   try {
-    response = await fetch(`${baseUrl}${path}`, {
+    response = await apiFetch(`${baseUrl}${path}`, {
       ...init,
       headers,
     })
@@ -455,7 +456,7 @@ export const roadmapApi = {
     filename: string
   ): Promise<void> {
     const url = this.getProjectFileDownloadUrl(projectId, filename)
-    const response = await fetch(url)
+    const response = await apiFetch(url)
     if (!response.ok) {
       throw new RoadmapApiError(
         `Échec du téléchargement de ${filename}`,
