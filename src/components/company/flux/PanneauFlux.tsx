@@ -331,7 +331,7 @@ export const PanneauFlux: React.FC<{ theme?: 'light' | 'dark' }> = ({ theme = 'l
       {/* Associés */}
       <Carte titre="Associés" icone={<User size={14} className="text-purple-500" />} isDark={isDark}>
         {personnes.length === 0 && (
-          <p className="text-xs text-slate-400">Ajoute des personnes (Tom, Rémy…) dans l'arborescence.</p>
+          <p className="text-xs text-slate-400">Ajoute des personnes (Tom, Rémi…) dans l'arborescence.</p>
         )}
         <div className="space-y-2">
           {personnes.map((p) => {
