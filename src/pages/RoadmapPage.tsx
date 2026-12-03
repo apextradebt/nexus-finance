@@ -5,7 +5,7 @@ import { LeftSidebarDock } from '../components/navigation/sidebar'
 import { RoadmapProvider } from '../context/RoadmapContext'
 import { RoadmapView } from '../components/roadmap'
 
-const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
+const NAV_ITEMS = ['Home', 'Projet', 'Company']
 
 interface RoadmapPageProps {
   onNavigateHome?: () => void

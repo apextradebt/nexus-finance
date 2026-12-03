@@ -19,7 +19,7 @@ import {
 } from '../services/session'
 import ProfileDashboard from '../components/profile/ProfileDashboard'
 
-const BASE_NAV_ITEMS = ['Home', 'Roadmap', 'Company']
+const BASE_NAV_ITEMS = ['Home', 'Projet', 'Company']
 type ActiveScreen = 'home' | 'roadmap' | 'company' | 'arborescence' | 'admin' | 'settings' | 'profile'
 const BASE_NAV_SCREENS: ActiveScreen[] = ['home', 'roadmap', 'company']
 

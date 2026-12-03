@@ -5,7 +5,7 @@ import { LeftSidebarDock } from '../components/navigation/sidebar'
 import { CompanyProvider } from '../context/CompanyContext'
 import { CompanyView } from '../components/company'
 
-const NAV_ITEMS = ['Home', 'Roadmap', 'Company']
+const NAV_ITEMS = ['Home', 'Projet', 'Company']
 
 interface CompanyPageProps {
   onNavigateHome?: () => void

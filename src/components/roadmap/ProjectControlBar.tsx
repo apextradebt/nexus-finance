@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Check,
   FolderKanban,
+  GanttChart,
   Upload,
   FilePlus,
   Trash2,
@@ -54,7 +55,7 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
       setIsNewProjectModalOpen(true)
       return
     }
-    if (activeTab === 'roadmap') {
+    if (activeTab === 'roadmap' || activeTab === 'gantt') {
       setIsNewTaskModalOpen(true)
     } else if (activeTab === 'files') {
       fileInputRef.current?.click()
@@ -73,10 +74,15 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
     }
   }
 
-  const tabs: { id: 'roadmap' | 'files' | 'notes'; label: string; icon: React.ReactNode }[] = [
+  const tabs: {
+    id: 'roadmap' | 'gantt' | 'files' | 'notes'
+    label: string
+    icon: React.ReactNode
+  }[] = [
     { id: 'roadmap', label: 'Task Roadmap', icon: <FolderKanban size={14} className="opacity-70" /> },
+    { id: 'gantt', label: 'Gantt', icon: <GanttChart size={14} className="opacity-70" /> },
     { id: 'files', label: 'Files', icon: <Upload size={14} className="opacity-70" /> },
-    { id: 'notes', label: 'Notes/Autres', icon: <FilePlus size={14} className="opacity-70" /> }
+    { id: 'notes', label: 'Notes/Autres', icon: <FilePlus size={14} className="opacity-70" /> },
   ]
 
   return (
@@ -262,7 +268,7 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
           title={
             !activeProject
               ? 'Nouveau projet'
-              : activeTab === 'roadmap'
+              : activeTab === 'roadmap' || activeTab === 'gantt'
               ? 'Ajouter une tâche'
               : activeTab === 'files'
               ? 'Importer un fichier'

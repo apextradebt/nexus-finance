@@ -5,7 +5,7 @@ import { LeftSidebarDock } from '../components/navigation/sidebar'
 import { CompanyProvider } from '../context/CompanyContext'
 import { ArborescenceView } from '../components/company/ArborescenceView'
 
-const NAV_ITEMS = ['Home', 'Roadmap', 'Company', 'Arborescence']
+const NAV_ITEMS = ['Home', 'Projet', 'Company', 'Arborescence']
 
 export const ArborescencePage: React.FC = () => {
   const [activeNav, setActiveNav] = useState(3)

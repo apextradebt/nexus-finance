@@ -244,9 +244,9 @@ interface RoadmapContextType {
   isManageMembersOpen: boolean
   setIsManageMembersOpen: (open: boolean) => void
 
-  // Active view tab in roadmap
-  activeTab: 'roadmap' | 'files' | 'notes'
-  setActiveTab: (tab: 'roadmap' | 'files' | 'notes') => void
+  // Active view tab in projet
+  activeTab: 'roadmap' | 'gantt' | 'files' | 'notes'
+  setActiveTab: (tab: 'roadmap' | 'gantt' | 'files' | 'notes') => void
 }
 
 const RoadmapContext = createContext<RoadmapContextType | undefined>(undefined)
@@ -263,7 +263,9 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
   const [files, setFiles] = useState<ProjectFile[]>([])
   const [notes, setNotes] = useState<ProjectNote[]>([])
 
-  const [activeTab, setActiveTab] = useState<'roadmap' | 'files' | 'notes'>('roadmap')
+  const [activeTab, setActiveTab] = useState<
+    'roadmap' | 'gantt' | 'files' | 'notes'
+  >('roadmap')
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState(false)
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
@@ -523,7 +525,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (!resolvedProjectId) return
 
-    if (activeTab === 'roadmap') {
+    if (activeTab === 'roadmap' || activeTab === 'gantt') {
       void refreshBoard(false)
     } else if (activeTab === 'files') {
       void refreshFiles()
@@ -532,9 +534,9 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [resolvedProjectId, activeTab, refreshBoard, refreshFiles, refreshNotes])
 
-  // Polling discret toutes les 10s sur le Kanban lorsque l'onglet navigateur est actif
+  // Polling discret toutes les 10s sur le Kanban/Gantt lorsque l'onglet navigateur est actif
   useEffect(() => {
-    if (!resolvedProjectId || activeTab !== 'roadmap') return
+    if (!resolvedProjectId || (activeTab !== 'roadmap' && activeTab !== 'gantt')) return
 
     const tick = () => {
       if (

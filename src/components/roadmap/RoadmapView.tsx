@@ -13,6 +13,7 @@ import { useRoadmap } from '../../context/RoadmapContext'
 import { ProjectControlBar } from './ProjectControlBar'
 import { ProjectContextBanner } from './ProjectContextBanner'
 import { TaskRoadmapView } from './TaskRoadmapView'
+import { GanttView } from './GanttView'
 import { FilesView } from './FilesView'
 import { NotesView } from './NotesView'
 import { TaskDrawer } from './TaskDrawer'
@@ -127,6 +128,19 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
                 className="flex-1 flex flex-col min-h-0"
               >
                 <TaskRoadmapView theme={theme} />
+              </motion.div>
+            )}
+
+            {activeTab === 'gantt' && (
+              <motion.div
+                key="gantt-tab"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+                className="flex-1 flex flex-col min-h-0"
+              >
+                <GanttView theme={theme} />
               </motion.div>
             )}
 
