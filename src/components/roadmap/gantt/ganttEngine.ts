@@ -206,7 +206,63 @@ export function hydrateGanttMetaFromTasks(
 
   for (let i = 0; i < sortedTasks.length; i++) {
     const task = sortedTasks[i]
-    if (nextMeta[task.id]) continue
+    const existing = nextMeta[task.id]
+
+    // Si la tâche possède des données explicites depuis le TaskDrawer / API (.tasks-meta.json),
+    // synchroniser immédiatement les dates, dépendances et progression des sous-tâches.
+    if (existing) {
+      const hasApiStart = Boolean(task.startDate)
+      const hasApiEnd = Boolean(task.endDate)
+      const hasApiDeps = Array.isArray(task.dependencies)
+      const subtasks = task.subtasks ?? []
+
+      let nextStart = existing.startDate
+      let nextDuration = existing.durationDays
+      let nextDeps = existing.dependencies
+      let nextProgress = existing.progress
+
+      if (hasApiStart && task.startDate) {
+        nextStart = task.startDate.slice(0, 10)
+      }
+      if (hasApiStart && hasApiEnd && task.startDate && task.endDate) {
+        const sDay = dateToDayIndex(task.startDate)
+        const eDay = dateToDayIndex(task.endDate)
+        nextDuration = existing.isMilestone ? 0 : Math.max(1, eDay - sDay + 1)
+      } else if (hasApiEnd && task.endDate && !hasApiStart) {
+        const eDay = dateToDayIndex(task.endDate)
+        const dur = Math.max(1, existing.durationDays || 4)
+        nextStart = dayIndexToDate(eDay - dur + 1)
+      }
+      if (hasApiDeps && task.dependencies) {
+        nextDeps = task.dependencies.map((d) => ({
+          predecessorId: d.predecessorId,
+          type: d.type,
+          lagDays: d.lagDays ?? 0,
+        }))
+      }
+      if (subtasks.length > 0) {
+        const doneCount = subtasks.filter((s) => s.completed).length
+        nextProgress = Math.round((doneCount / subtasks.length) * 100)
+      }
+
+      const depsChanged = JSON.stringify(nextDeps) !== JSON.stringify(existing.dependencies)
+      if (
+        nextStart !== existing.startDate ||
+        nextDuration !== existing.durationDays ||
+        depsChanged ||
+        nextProgress !== existing.progress
+      ) {
+        nextMeta[task.id] = {
+          ...existing,
+          startDate: nextStart,
+          durationDays: nextDuration,
+          dependencies: nextDeps,
+          progress: nextProgress,
+        }
+        changed = true
+      }
+      continue
+    }
 
     changed = true
     const lowerTitle = task.title.toLowerCase()
@@ -214,11 +270,18 @@ export function hydrateGanttMetaFromTasks(
       lowerTitle.includes('jalon') ||
       lowerTitle.includes('livraison') ||
       lowerTitle.includes('mise en prod')
-    const durationDays = isMilestone ? 0 : 4
 
+    let durationDays = isMilestone ? 0 : 4
     let startDay: number
-    if (task.dueDateIso) {
-      const dueDay = dateToDayIndex(task.dueDateIso)
+
+    if (task.startDate && task.endDate) {
+      startDay = dateToDayIndex(task.startDate)
+      const endDayExplicit = dateToDayIndex(task.endDate)
+      durationDays = isMilestone ? 0 : Math.max(1, endDayExplicit - startDay + 1)
+    } else if (task.startDate) {
+      startDay = dateToDayIndex(task.startDate)
+    } else if (task.endDate || task.dueDateIso) {
+      const dueDay = dateToDayIndex(task.endDate ?? task.dueDateIso!)
       startDay = isMilestone ? dueDay : dueDay - durationDays
     } else {
       if (task.columnId === 'done') {
@@ -237,11 +300,20 @@ export function hydrateGanttMetaFromTasks(
     const endDay = startDay + durationDays
     cursorDay = Math.max(cursorDay, endDay)
 
-    const prevTask = i > 0 ? sortedTasks[i - 1] : null
     const dependencies: GanttDependency[] =
-      prevTask && !existingMeta[task.id] && i > 0
-        ? [{ predecessorId: prevTask.id, type: 'FS', lagDays: 0 }]
+      task.dependencies && task.dependencies.length > 0
+        ? task.dependencies.map((d) => ({
+            predecessorId: d.predecessorId,
+            type: d.type,
+            lagDays: d.lagDays ?? 0,
+          }))
         : []
+
+    const subtasks = task.subtasks ?? []
+    const initialProgress =
+      subtasks.length > 0
+        ? Math.round((subtasks.filter((s) => s.completed).length / subtasks.length) * 100)
+        : defaultProgressFromColumn(task.columnId)
 
     const startDate = dayIndexToDate(startDay)
     const endDate = dayIndexToDate(Math.max(startDay, endDay))
@@ -252,7 +324,7 @@ export function hydrateGanttMetaFromTasks(
       durationDays,
       parentId: null,
       dependencies,
-      progress: defaultProgressFromColumn(task.columnId),
+      progress: initialProgress,
       isMilestone,
       costInternalHT,
       costBilledHT: isMilestone ? 0 : Math.round(costInternalHT * 1.55),

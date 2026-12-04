@@ -26,6 +26,24 @@ export interface TeamMember {
   avatar: string
 }
 
+export type TaskDependencyType = 'FS' | 'SS' | 'FF'
+
+export interface TaskDependency {
+  predecessorId: string
+  type: TaskDependencyType
+  lagDays?: number
+}
+
+export interface SubTask {
+  id: string
+  title: string
+  startDate?: string // YYYY-MM-DD
+  endDate?: string // YYYY-MM-DD
+  estimatedHours?: number
+  completed: boolean
+  assigneeId?: string
+}
+
 export interface Task {
   id: string
   projectId: string
@@ -34,9 +52,14 @@ export interface Task {
   description?: string
   columnId: TimelineColumnId
   tagIds: string[]
+  startDate?: string // YYYY-MM-DD
+  endDate?: string // YYYY-MM-DD
+  estimatedHours?: number
   dueDate?: string
   dueDateIso?: string | null
   assigneeIds: string[]
+  dependencies?: TaskDependency[]
+  subtasks?: SubTask[]
   createdAt: string
   order: number
 }
@@ -115,6 +138,57 @@ export const PROJECT_CATEGORY_META: Record<
     linkPlaceholder: 'https://...',
     badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300',
   },
+}
+
+export const PROJECT_TAG_PRESETS: Record<
+  ProjectCategory,
+  Array<{ name: string; color: PastelColor }>
+> = {
+  informatique: [
+    { name: 'Développement', color: 'lavender' },
+    { name: 'Maquettage', color: 'peach' },
+    { name: 'Tests', color: 'mint' },
+    { name: 'Architecture', color: 'sky' },
+    { name: 'DevOps', color: 'amber' },
+    { name: 'Recette', color: 'mint' },
+    { name: 'Documentation', color: 'sky' },
+  ],
+  immobilier: [
+    { name: 'Visite', color: 'sky' },
+    { name: 'Négociation', color: 'amber' },
+    { name: 'Financement', color: 'lavender' },
+    { name: 'Notaire', color: 'peach' },
+    { name: 'Travaux', color: 'mint' },
+    { name: 'Gestion locative', color: 'sky' },
+  ],
+  horlogerie: [
+    { name: 'Sourcing', color: 'sky' },
+    { name: 'Authentification', color: 'lavender' },
+    { name: 'Révision', color: 'amber' },
+    { name: 'Polissage', color: 'peach' },
+    { name: 'Achat', color: 'mint' },
+    { name: 'Vente', color: 'mint' },
+  ],
+  machines: [
+    { name: 'Sourcing', color: 'sky' },
+    { name: 'Devis', color: 'amber' },
+    { name: 'Transport', color: 'peach' },
+    { name: 'Installation', color: 'lavender' },
+    { name: 'Maintenance', color: 'mint' },
+  ],
+  finance: [
+    { name: 'Analyse', color: 'sky' },
+    { name: 'Comptabilité', color: 'mint' },
+    { name: 'Juridique', color: 'peach' },
+    { name: 'Validation', color: 'lavender' },
+    { name: 'Fiscalité', color: 'amber' },
+  ],
+  autre: [
+    { name: 'Préparation', color: 'sky' },
+    { name: 'Exécution', color: 'lavender' },
+    { name: 'Validation', color: 'mint' },
+    { name: 'Suivi', color: 'amber' },
+  ],
 }
 
 export interface Project {

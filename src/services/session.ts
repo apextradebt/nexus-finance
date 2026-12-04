@@ -17,6 +17,11 @@ export interface UtilisateurConnecte {
   email?: string
   numero?: string
   entreprises?: string[]
+  heuresParSemaine?: number
+  maxTachesParalleles?: number
+  horairesTravail?: string
+  joursTravail?: number
+  photoProfil?: string
 }
 
 interface SessionEnregistree {
@@ -164,6 +169,11 @@ export async function mettreAJourMonProfil(payload: {
   nom?: string
   email?: string
   numero?: string
+  heuresParSemaine?: number
+  maxTachesParalleles?: number
+  horairesTravail?: string
+  joursTravail?: number
+  photoProfil?: string
 }): Promise<UtilisateurConnecte> {
   const apiUrl = getApiBaseUrl()
   let response: Response
@@ -179,6 +189,58 @@ export async function mettreAJourMonProfil(payload: {
 
   if (!response.ok) {
     let message = `Impossible de mettre à jour le profil (erreur ${response.status}).`
+    try {
+      const corps = (await response.json()) as { message?: string | string[] }
+      if (corps?.message) {
+        message = Array.isArray(corps.message) ? corps.message.join(', ') : corps.message
+      }
+    } catch {
+      // Non JSON
+    }
+    throw new ConnexionError(message)
+  }
+
+  const data = (await response.json()) as {
+    jeton: string
+    expireDans: number
+    utilisateur: UtilisateurConnecte
+  }
+  const session: SessionEnregistree = {
+    jeton: data.jeton,
+    utilisateur: data.utilisateur,
+    expireLe: Date.now() + data.expireDans * 1000,
+    apiUrl,
+  }
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
+  notifier()
+  return data.utilisateur
+}
+
+/** Construit l'URL publique d'affichage d'une photo de profil stockée sur Nextcloud. */
+export function getAvatarUrl(photoProfil?: string | null): string | null {
+  const trimmed = (photoProfil ?? '').trim()
+  if (!trimmed) return null
+  return `${getApiBaseUrl()}/auth/avatar/${encodeURIComponent(trimmed)}`
+}
+
+/** Téléverse une nouvelle photo de profil sur Nextcloud (/NEXUS-ERP/PhotosProfil/). */
+export async function uploaderMaPhotoProfil(file: File): Promise<UtilisateurConnecte> {
+  const apiUrl = getApiBaseUrl()
+  const formData = new FormData()
+  formData.append('file', file)
+
+  let response: Response
+  try {
+    response = await apiFetch(`${apiUrl}/auth/me/avatar`, {
+      method: 'POST',
+      body: formData,
+    })
+  } catch {
+    throw new ConnexionError(`Serveur injoignable (${apiUrl}).`)
+  }
+
+  if (!response.ok) {
+    let message = `Impossible d'enregistrer la photo de profil (erreur ${response.status}).`
     try {
       const corps = (await response.json()) as { message?: string | string[] }
       if (corps?.message) {

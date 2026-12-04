@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Briefcase,
   Building2,
+  Camera,
   Check,
+  Clock,
   Edit3,
   KeyRound,
+  Layers,
   Loader2,
   LogOut,
   Mail,
@@ -17,9 +20,11 @@ import { getCardClass, getInputClass, getSubtleText } from './StyleClass'
 import ProfilForm, { type ProfileEditDraft } from './ProfilForm'
 import {
   changerMotDePasse,
+  getAvatarUrl,
   getUtilisateur,
   mettreAJourMonProfil,
   SESSION_CHANGED_EVENT,
+  uploaderMaPhotoProfil,
   type UtilisateurConnecte,
 } from '../../services/session'
 import { useCompany } from '../../context/CompanyContext'
@@ -80,6 +85,10 @@ function buildProfileFromSession(
     company: companyDisplay,
     avatar: saved.avatar || DEFAULT_PROFILE.avatar,
     bio: saved.bio ?? '',
+    heuresParSemaine: user?.heuresParSemaine ?? 35,
+    maxTachesParalleles: user?.maxTachesParalleles ?? 3,
+    horairesTravail: user?.horairesTravail ?? '09:00 - 18:00',
+    joursTravail: user?.joursTravail ?? 5,
   }
 }
 
@@ -105,6 +114,9 @@ export default function TopProfilCard({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [savingPassword, setSavingPassword] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [avatarError, setAvatarError] = useState<string | null>(null)
+  const avatarInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     const onSessionChange = () => setSessionUser(getUtilisateur())
@@ -154,6 +166,10 @@ export default function TopProfilCard({
         nom: draft.nomFamille.trim(),
         email: draft.email.trim(),
         numero: draft.phone.trim(),
+        heuresParSemaine: draft.heuresParSemaine,
+        maxTachesParalleles: draft.maxTachesParalleles,
+        horairesTravail: draft.horairesTravail.trim(),
+        joursTravail: draft.joursTravail,
       })
       try {
         localStorage.setItem(
@@ -206,6 +222,26 @@ export default function TopProfilCard({
     }
   }
 
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || uploadingAvatar) return
+    setUploadingAvatar(true)
+    setAvatarError(null)
+    try {
+      await uploaderMaPhotoProfil(file)
+      showNotice('Photo de profil enregistrée sur Nextcloud')
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error ? err.message : "Impossible d'envoyer la photo de profil.",
+      )
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
+  const nextcloudAvatarUrl = getAvatarUrl(sessionUser?.photoProfil)
+
   const initials = useMemo(() => {
     const parts = computedProfile.fullName.trim().split(/\s+/).filter(Boolean)
     if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
@@ -216,8 +252,21 @@ export default function TopProfilCard({
     <section className={cardClass}>
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex flex-wrap items-center gap-5">
-          <div className="relative">
-            {computedProfile.avatar && computedProfile.avatar !== DEFAULT_PROFILE.avatar ? (
+          <div className="relative group">
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={(e) => void handleAvatarFileChange(e)}
+              className="hidden"
+            />
+            {nextcloudAvatarUrl ? (
+              <img
+                src={nextcloudAvatarUrl}
+                alt={computedProfile.fullName}
+                className="h-20 w-20 rounded-full object-cover ring-4 ring-indigo-500/25"
+              />
+            ) : computedProfile.avatar && computedProfile.avatar !== DEFAULT_PROFILE.avatar ? (
               <img
                 src={isEditing ? draft.avatar : computedProfile.avatar}
                 alt={computedProfile.fullName}
@@ -228,10 +277,32 @@ export default function TopProfilCard({
                 {initials}
               </div>
             )}
-            <span
-              title="Connecté"
-              className="absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900"
-            />
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={uploadingAvatar}
+              title="Importer une photo de profil (stockée sur Nextcloud)"
+              className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/50 text-white opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer disabled:opacity-70"
+            >
+              {uploadingAvatar ? (
+                <Loader2 size={20} className="animate-spin" />
+              ) : (
+                <Camera size={20} />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={uploadingAvatar}
+              title="Changer la photo de profil"
+              className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-indigo-600 text-white shadow-md transition hover:bg-indigo-500 dark:border-slate-900 cursor-pointer"
+            >
+              {uploadingAvatar ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <Camera size={12} />
+              )}
+            </button>
           </div>
 
           <div>
@@ -275,6 +346,12 @@ export default function TopProfilCard({
               )}
               <span className="inline-flex items-center gap-1.5">
                 <Briefcase size={13} /> {computedProfile.company}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Clock size={13} /> {computedProfile.heuresParSemaine}h/sem · {computedProfile.horairesTravail}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Layers size={13} /> Max {computedProfile.maxTachesParalleles} tâches parallèles
               </span>
             </div>
 
@@ -347,6 +424,12 @@ export default function TopProfilCard({
         </div>
       </div>
 
+      {avatarError && (
+        <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-500">
+          {avatarError}
+        </div>
+      )}
+
       {!isEditing && !isChangingPassword && computedProfile.bio && (
         <p className={`mt-4 text-sm ${subtleText}`}>{computedProfile.bio}</p>
       )}
@@ -359,6 +442,8 @@ export default function TopProfilCard({
           theme={theme}
           saving={savingProfile}
           error={profileError}
+          onPickAvatar={() => avatarInputRef.current?.click()}
+          uploadingAvatar={uploadingAvatar}
         />
       )}
 

@@ -12,8 +12,29 @@ export interface User {
   entreprises: string[]
   actif: boolean
   doitChangerMotDePasse: boolean
+  heuresParSemaine?: number
+  maxTachesParalleles?: number
+  horairesTravail?: string
+  joursTravail?: number
+  photoProfil?: string
   createdAt: string
   updatedAt: string
+}
+
+export interface CompanyMember {
+  id: string
+  userId: string
+  identifiant: string
+  name: string
+  prenom: string
+  nom: string
+  role: UserRole | string
+  email: string
+  heuresParSemaine: number
+  maxTachesParalleles: number
+  horairesTravail: string
+  joursTravail: number
+  photoProfil?: string
 }
 
 export interface CreateUserPayload {

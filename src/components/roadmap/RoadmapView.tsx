@@ -29,6 +29,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
   const {
     activeTab,
     activeProject,
+    activeProjectTasks,
     isLoadingProjects,
     apiError,
     refreshProjects,
@@ -57,7 +58,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
       {activeProject && <ProjectContextBanner theme={theme} />}
 
       {/* 3. Central Views Area (Roadmap / Files / Notes or Loading/Empty states) */}
-      <div className="flex-1 flex min-h-0 overflow-hidden pt-1">
+      <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden pt-1">
         {isLoadingProjects && !activeProject ? (
           <div
             className={`flex-1 rounded-3xl p-8 flex flex-col items-center justify-center border backdrop-blur-md ${
@@ -125,7 +126,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col min-h-0"
+                className="flex-1 flex flex-col min-h-0 min-w-0 w-full"
               >
                 <TaskRoadmapView theme={theme} />
               </motion.div>
@@ -138,7 +139,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col min-h-0"
+                className="flex-1 flex flex-col min-h-0 min-w-0 w-full"
               >
                 <GanttView theme={theme} />
               </motion.div>
@@ -151,7 +152,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col min-h-0"
+                className="flex-1 flex flex-col min-h-0 min-w-0 w-full"
               >
                 <FilesView theme={theme} />
               </motion.div>
@@ -164,7 +165,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2 }}
-                className="flex-1 flex flex-col min-h-0"
+                className="flex-1 flex flex-col min-h-0 min-w-0 w-full"
               >
                 <NotesView theme={theme} />
               </motion.div>
@@ -221,6 +222,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
       {/* 4. Slide-over Task Edit Drawer */}
       <TaskDrawer
         task={editingTask}
+        project={activeProject}
+        allProjectTasks={activeProjectTasks}
         isOpen={Boolean(editingTask)}
         onClose={() => setEditingTask(null)}
         onSave={updateTask}

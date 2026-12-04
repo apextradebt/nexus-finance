@@ -18,7 +18,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useCompany } from '../../context/CompanyContext'
-import { getUtilisateur } from '../../services/session'
+import { getAvatarUrl, getUtilisateur } from '../../services/session'
 import { usersApi, UsersApiError } from '../../services/usersApi'
 import {
   USER_ROLES,
@@ -396,15 +396,23 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({ theme }) => {
                   >
                     {/* Identité & contact */}
                     <div className="flex min-w-[230px] items-center gap-3.5">
-                      <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold ${
-                          u.role === 'admin'
-                            ? 'bg-rose-500/15 text-rose-500'
-                            : 'bg-indigo-500/15 text-indigo-500'
-                        }`}
-                      >
-                        {initials}
-                      </div>
+                      {getAvatarUrl(u.photoProfil) ? (
+                        <img
+                          src={getAvatarUrl(u.photoProfil)!}
+                          alt={`${u.prenom} ${u.nom}`}
+                          className="h-10 w-10 shrink-0 rounded-2xl object-cover ring-2 ring-indigo-500/20"
+                        />
+                      ) : (
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold ${
+                            u.role === 'admin'
+                              ? 'bg-rose-500/15 text-rose-500'
+                              : 'bg-indigo-500/15 text-indigo-500'
+                          }`}
+                        >
+                          {initials}
+                        </div>
+                      )}
 
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">

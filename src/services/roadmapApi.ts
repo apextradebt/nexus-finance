@@ -1,4 +1,5 @@
-import type { ProjectCategory } from '../types/roadmap'
+import type { ProjectCategory, SubTask, TaskDependency } from '../types/roadmap'
+import type { CompanyMember } from '../types/user'
 import { apiFetch } from './session'
 import { getApiBaseUrl } from './apiConfig'
 
@@ -141,6 +142,11 @@ export interface ApiTask {
   assignedUsers: ApiAssignedUser[]
   createdAt: number
   lastModified: number
+  startDate?: string
+  endDate?: string
+  estimatedHours?: number
+  dependencies?: TaskDependency[]
+  subtasks?: SubTask[]
 }
 
 export interface ApiTaskColumn {
@@ -167,6 +173,11 @@ export interface CreateTaskPayload {
   order?: number
   assignedUsers?: string[]
   tagIds?: number[]
+  startDate?: string
+  endDate?: string
+  estimatedHours?: number
+  dependencies?: TaskDependency[]
+  subtasks?: SubTask[]
 }
 
 export interface UpdateTaskPayload {
@@ -176,6 +187,11 @@ export interface UpdateTaskPayload {
   assignedUsers?: string[]
   stackId?: number
   order?: number
+  startDate?: string | null
+  endDate?: string | null
+  estimatedHours?: number | null
+  dependencies?: TaskDependency[]
+  subtasks?: SubTask[]
 }
 
 export interface MoveTaskPayload {
@@ -270,6 +286,12 @@ export const roadmapApi = {
   // 1. Projets
   fetchProjects(): Promise<ApiProject[]> {
     return requestJson<ApiProject[]>('/projects')
+  },
+
+  fetchCompanyMembers(companyId: string): Promise<CompanyMember[]> {
+    return requestJson<CompanyMember[]>(
+      `/companies/${encodeURIComponent(companyId)}/members`,
+    )
   },
 
   createProject(payload: CreateProjectPayload): Promise<ApiProject> {

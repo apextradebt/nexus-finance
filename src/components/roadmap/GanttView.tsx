@@ -3,6 +3,8 @@ import {
   Undo2,
   Redo2,
   ChevronDown,
+  ChevronRight,
+  ChevronUp,
   Route,
   Layers,
   Euro,
@@ -14,6 +16,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  CalendarClock,
 } from 'lucide-react'
 import { useRoadmap } from '../../context/RoadmapContext'
 import {
@@ -163,6 +168,11 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
   const [showCriticalPath, setShowCriticalPath] = useState(true)
   const [showBaseline, setShowBaseline] = useState(false)
   const [showCosts, setShowCosts] = useState(true)
+  const [showTaskTable, setShowTaskTable] = useState(true)
+  const [showDecisions, setShowDecisions] = useState(false)
+  const [expandedSubtaskParents, setExpandedSubtaskParents] = useState<Set<string>>(
+    () => new Set(),
+  )
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
   const [editingGanttItem, setEditingGanttItem] =
     useState<GanttComputedTask | null>(null)
@@ -219,17 +229,23 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
       setMetaStore(nextMeta)
       saveGanttMeta(projectId, nextMeta)
 
-      // Persist updated due dates back to Nextcloud Deck tasks!
+      // Persist updated start & end dates back to Nextcloud Deck + .tasks-meta.json!
       if (syncTaskIds.length > 0) {
         const taskMap = new Map(activeProjectTasks.map((t) => [t.id, t]))
         for (const tid of syncTaskIds) {
           const orig = taskMap.get(tid)
           const m = nextMeta[tid]
           if (!orig || !m) continue
-          const endIso = `${addDaysIso(m.startDate, m.isMilestone ? 0 : Math.max(1, m.durationDays))}T12:00:00.000Z`
-          if (orig.dueDateIso !== endIso) {
+          const endDateStr = addDaysIso(
+            m.startDate,
+            m.isMilestone ? 0 : Math.max(0, m.durationDays - 1),
+          )
+          const endIso = `${endDateStr}T12:00:00.000Z`
+          if (orig.startDate !== m.startDate || orig.endDate !== endDateStr || orig.dueDateIso !== endIso) {
             void updateTask({
               ...orig,
+              startDate: m.startDate,
+              endDate: endDateStr,
               dueDateIso: endIso,
             })
           }
@@ -587,13 +603,83 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
     (d) => d.kind === 'optimization'
   ).length
 
+  const toggleSubtaskExpand = (taskId: string) => {
+    setExpandedSubtaskParents((prev) => {
+      const next = new Set(prev)
+      if (next.has(taskId)) next.delete(taskId)
+      else next.add(taskId)
+      return next
+    })
+  }
+
+  // Lignes affichées dans le Gantt : tâches principales + sous-tâches déroulées
+  type GanttDisplayRow =
+    | { kind: 'task'; item: GanttComputedTask }
+    | {
+        kind: 'subtask'
+        parent: GanttComputedTask
+        subtask: NonNullable<GanttComputedTask['task']['subtasks']>[number]
+        subIndex: number
+        startDay: number
+        endDay: number
+        durationDays: number
+      }
+
+  const displayRows: GanttDisplayRow[] = useMemo(() => {
+    const rows: GanttDisplayRow[] = []
+    for (const item of model.items) {
+      rows.push({ kind: 'task', item })
+      const subs = item.task.subtasks ?? []
+      if (subs.length > 0 && expandedSubtaskParents.has(item.id)) {
+        subs.forEach((sub, subIdx) => {
+          const sDay = sub.startDate ? dateToDayIndex(sub.startDate) : item.startDay
+          const eDayRaw = sub.endDate ? dateToDayIndex(sub.endDate) + 1 : item.endDay
+          const eDay = Math.max(sDay + 1, eDayRaw)
+          rows.push({
+            kind: 'subtask',
+            parent: item,
+            subtask: sub,
+            subIndex: subIdx,
+            startDay: sDay,
+            endDay: eDay,
+            durationDays: Math.max(1, eDay - sDay),
+          })
+        })
+      }
+    }
+    return rows
+  }, [expandedSubtaskParents, model.items])
+
   const rowIndexMap = useMemo(() => {
     const map = new Map<string, number>()
-    model.items.forEach((it, idx) => map.set(it.id, idx))
+    displayRows.forEach((row, idx) => {
+      if (row.kind === 'task') map.set(row.item.id, idx)
+    })
     return map
-  }, [model.items])
+  }, [displayRows])
 
   const todayX = dayToX(todayDay)
+
+  const scrollTimelineToX = useCallback((targetX: number) => {
+    const el = timelineScrollRef.current
+    if (!el) return
+    el.scrollTo({
+      left: Math.max(0, targetX - 120),
+      behavior: 'smooth',
+    })
+  }, [])
+
+  // Auto-centre la timeline sur la première tâche (ou aujourd'hui) à l'ouverture / changement de zoom
+  useEffect(() => {
+    const el = timelineScrollRef.current
+    if (!el || model.items.length === 0) return
+    const firstStartDay = model.items.reduce(
+      (min, item) => Math.min(min, item.startDay),
+      model.items[0].startDay,
+    )
+    const targetX = dayToX(firstStartDay)
+    el.scrollLeft = Math.max(0, targetX - 80)
+  }, [projectId, zoomMode, model.items.length, dayToX])
 
   const getStatusBadgeClass = (status: GanttComputedTask['status']) => {
     switch (status) {
@@ -618,7 +704,7 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
 
   return (
     <div
-      className={`flex-1 flex flex-col min-h-0 rounded-3xl border overflow-hidden backdrop-blur-md ${
+      className={`flex-1 flex flex-col min-h-0 min-w-0 w-full rounded-3xl border overflow-hidden backdrop-blur-md ${
         isDark
           ? 'bg-slate-900/90 border-slate-700/70 text-slate-100 shadow-[0_8px_32px_rgba(0,0,0,0.5)]'
           : 'bg-white/95 border-slate-200/80 text-slate-800 shadow-[0_4px_24px_rgba(15,23,42,0.06)]'
@@ -626,19 +712,33 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
     >
       {/* 1. TOP TOOLBAR */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b ${
+        className={`flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b shrink-0 ${
           isDark ? 'border-slate-800' : 'border-slate-100'
         }`}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <h2 className="text-base font-bold tracking-tight">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setShowTaskTable((v) => !v)}
+            title={showTaskTable ? 'Masquer la liste des tâches' : 'Afficher la liste des tâches'}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-800'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {showTaskTable ? <PanelLeftClose size={13} /> : <PanelLeftOpen size={13} />}
+            <span className="hidden sm:inline">{showTaskTable ? 'Masquer liste' : 'Afficher liste'}</span>
+          </button>
+
+          <h2 className="text-sm sm:text-base font-bold tracking-tight">
             Diagramme de Gantt
           </h2>
           <button
             type="button"
             onClick={handleSnapshotBaseline}
             title="Cliquer pour enregistrer le planning actuel comme nouvelle Baseline"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
               isDark
                 ? 'bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-800'
                 : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800'
@@ -649,7 +749,21 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {/* Bouton Aujourd'hui */}
+          <button
+            type="button"
+            onClick={() => scrollTimelineToX(todayX)}
+            title="Recentrer la timeline sur aujourd'hui"
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-800'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <CalendarClock size={13} className="text-rose-500" />
+            <span className="hidden sm:inline">Auj.</span>
+          </button>
           {/* Undo / Redo */}
           <div
             className={`inline-flex items-center rounded-full border p-0.5 ${
@@ -759,54 +873,71 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
         </div>
       </div>
 
-      {/* 2. DÉCISIONS & VUE D'ENSEMBLE DES MODIFICATIONS */}
+      {/* 2. DÉCISIONS & VUE D'ENSEMBLE DES MODIFICATIONS (repliable pour garder de l'espace vertical) */}
       <div
-        className={`px-5 py-3 border-b ${
+        className={`px-4 sm:px-5 py-2.5 border-b shrink-0 ${
           isDark
             ? 'bg-slate-900/60 border-slate-800'
             : 'bg-slate-50/60 border-slate-100'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Décisions &amp; vue d&apos;ensemble des modifications
-          </span>
-
-          {conflictCount > 0 ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-              <AlertTriangle size={11} />
-              {conflictCount} conflit{conflictCount > 1 ? 's' : ''} détecté
-              {conflictCount > 1 ? 's' : ''}
+        <div className={`flex flex-wrap items-center justify-between gap-2 ${showDecisions && model.decisions.length > 0 ? 'mb-2.5' : ''}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Décisions &amp; alertes
             </span>
-          ) : optimizationCount > 0 ? (
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+
+            {conflictCount > 0 ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                <AlertTriangle size={11} />
+                {conflictCount} conflit{conflictCount > 1 ? 's' : ''}
+              </span>
+            ) : optimizationCount > 0 ? (
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                  isDark
+                    ? 'bg-slate-800 text-slate-200'
+                    : 'bg-slate-200/80 text-slate-700'
+                }`}
+              >
+                {optimizationCount} optimisation{optimizationCount > 1 ? 's' : ''}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                <CheckCircle2 size={11} />
+                Planning cohérent
+              </span>
+            )}
+
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+              Tâche critique
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+              Tâche simple
+            </span>
+          </div>
+
+          {model.decisions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowDecisions((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
                 isDark
-                  ? 'bg-slate-800 text-slate-200'
-                  : 'bg-slate-200/80 text-slate-700'
+                  ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
-              {optimizationCount} optimisation{optimizationCount > 1 ? 's' : ''}{' '}
-              possible{optimizationCount > 1 ? 's' : ''}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
-              <CheckCircle2 size={11} />
-              Planning cohérent (aucun conflit)
-            </span>
+              {showDecisions ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              {showDecisions
+                ? 'Masquer les propositions'
+                : `Voir ${model.decisions.length} proposition${model.decisions.length > 1 ? 's' : ''}`}
+            </button>
           )}
-
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-            Tâche critique
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-            Tâche simple
-          </span>
         </div>
 
-        {model.decisions.length > 0 && (
+        {showDecisions && model.decisions.length > 0 && (
           <div className="flex items-stretch gap-3 overflow-x-auto pb-1 custom-scrollbar">
             {model.decisions.map((dec) => {
               const isConflict = dec.kind === 'conflict'
@@ -929,171 +1060,282 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex min-h-0 overflow-y-auto custom-scrollbar">
-          {/* LEFT TABLE */}
-          <div
-            className={`flex-shrink-0 border-r select-none ${
-              showCosts ? 'w-[430px] xl:w-[485px]' : 'w-[355px] xl:w-[405px]'
-            } ${isDark ? 'border-slate-800' : 'border-slate-200/80'}`}
-          >
-            {/* Table Header */}
-            <div
-              style={{ height: HEADER_HEIGHT }}
-              className={`sticky top-0 z-20 grid items-center px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b ${
-                showCosts
-                  ? 'grid-cols-[1.65fr_1fr_0.82fr_0.45fr_0.75fr]'
-                  : 'grid-cols-[1.75fr_1fr_0.85fr_0.45fr]'
-              } ${
-                isDark
-                  ? 'bg-slate-900 border-slate-800'
-                  : 'bg-white border-slate-200/80'
-              }`}
-            >
-              <span>Axe &amp; Tâche</span>
-              <span>Responsable</span>
-              <span>Statut</span>
-              <span className="text-right">%</span>
-              {showCosts && <span className="text-right">Coût HT</span>}
-            </div>
+        <div
+          ref={timelineScrollRef}
+          className="flex-1 min-h-[240px] min-w-0 overflow-auto custom-scrollbar relative select-none"
+        >
+          <div className="flex w-max min-w-full">
+            {/* LEFT TABLE (sticky horizontalement + responsive par breakpoint) */}
+            {showTaskTable && (
+              <div
+                className={`sticky left-0 z-30 flex-shrink-0 border-r shadow-[4px_0_12px_-4px_rgba(15,23,42,0.08)] ${
+                  showCosts
+                    ? 'w-[180px] sm:w-[250px] md:w-[340px] lg:w-[430px] xl:w-[475px]'
+                    : 'w-[180px] sm:w-[250px] md:w-[330px] lg:w-[380px] xl:w-[410px]'
+                } ${
+                  isDark
+                    ? 'bg-slate-900 border-slate-800'
+                    : 'bg-white border-slate-200/80'
+                }`}
+              >
+                {/* Table Header */}
+                <div
+                  style={{ height: HEADER_HEIGHT }}
+                  className={`sticky top-0 z-40 grid items-center px-3 sm:px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b grid-cols-[1fr] sm:grid-cols-[1.5fr_0.85fr] md:grid-cols-[1.5fr_0.95fr_0.8fr_0.45fr] ${
+                    showCosts
+                      ? 'lg:grid-cols-[1.65fr_1fr_0.82fr_0.45fr_0.75fr]'
+                      : 'lg:grid-cols-[1.75fr_1fr_0.85fr_0.45fr]'
+                  } ${
+                    isDark
+                      ? 'bg-slate-900 border-slate-800'
+                      : 'bg-white border-slate-200/80'
+                  }`}
+                >
+                  <span>Axe &amp; Tâche</span>
+                  <span className="hidden md:block">Responsable</span>
+                  <span className="hidden sm:block">Statut</span>
+                  <span className="hidden md:block text-right">%</span>
+                  {showCosts && <span className="hidden lg:block text-right">Coût HT</span>}
+                </div>
 
-            {/* Table Rows */}
-            <div>
-              {model.items.map((item) => {
-                const isSelected = selectedItem?.id === item.id
-                const dotCritical = showCriticalPath && item.isCritical
-                return (
-                  <div
-                    key={item.id}
-                    style={{ height: ROW_HEIGHT }}
-                    onClick={() => setSelectedTaskId(item.id)}
-                    onDoubleClick={() => setEditingGanttItem(item)}
-                    className={`group grid items-center px-4 text-xs border-b transition-colors cursor-pointer ${
-                      showCosts
-                        ? 'grid-cols-[1.65fr_1fr_0.82fr_0.45fr_0.75fr]'
-                        : 'grid-cols-[1.75fr_1fr_0.85fr_0.45fr]'
-                    } ${
-                      isDark ? 'border-slate-800/80' : 'border-slate-100'
-                    } ${
-                      isSelected
-                        ? isDark
-                          ? 'bg-indigo-950/35'
-                          : 'bg-indigo-50/50'
-                        : isDark
-                          ? 'hover:bg-slate-800/40'
-                          : 'hover:bg-slate-50/80'
-                    }`}
-                  >
-                    {/* Axe & Tâche */}
-                    <div
-                      className={`flex items-center gap-1.5 min-w-0 pr-2 ${
-                        item.depth > 0 ? 'pl-3' : ''
-                      }`}
-                    >
-                      {item.isMilestone ? (
-                        <span className="w-2.5 h-2.5 rotate-45 bg-rose-600 flex-shrink-0" />
-                      ) : item.depth > 0 ? (
-                        <CornerDownRight
-                          size={12}
-                          className="text-slate-400 flex-shrink-0"
-                        />
-                      ) : (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                            dotCritical ? 'bg-rose-500' : 'bg-blue-500'
+                {/* Table Rows (tâches + sous-tâches déroulées) */}
+                <div>
+                  {displayRows.map((row) => {
+                    if (row.kind === 'subtask') {
+                      const { parent, subtask, subIndex } = row
+                      const subAssignee = subtask.assigneeId
+                        ? teamMembers.find((m) => m.id === subtask.assigneeId)
+                        : null
+                      return (
+                        <div
+                          key={`subrow-${parent.id}-${subtask.id}`}
+                          style={{ height: ROW_HEIGHT }}
+                          onClick={() => setSelectedTaskId(parent.id)}
+                          onDoubleClick={() => setEditingTask(parent.task)}
+                          className={`group grid items-center px-3 sm:px-4 text-xs border-b transition-colors cursor-pointer grid-cols-[1fr] sm:grid-cols-[1.5fr_0.85fr] md:grid-cols-[1.5fr_0.95fr_0.8fr_0.45fr] ${
+                            showCosts
+                              ? 'lg:grid-cols-[1.65fr_1fr_0.82fr_0.45fr_0.75fr]'
+                              : 'lg:grid-cols-[1.75fr_1fr_0.85fr_0.45fr]'
+                          } ${
+                            isDark
+                              ? 'border-slate-800/70 bg-slate-900/95 hover:bg-slate-800/60'
+                              : 'border-slate-100 bg-slate-50/70 hover:bg-slate-100/80'
                           }`}
-                        />
-                      )}
-                      <span
-                        className={`truncate ${
-                          item.isSummary || item.depth === 0
-                            ? 'font-semibold'
-                            : 'font-normal text-slate-600 dark:text-slate-300'
-                        }`}
-                        title={`${item.code} ${item.title}`}
-                      >
-                        {item.depth === 0 ? `${item.code} ${item.title}` : item.title}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setEditingGanttItem(item)
-                        }}
-                        title="Modifier dates, dépendances et coûts"
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-indigo-500 transition-opacity cursor-pointer flex-shrink-0"
-                      >
-                        <Pencil size={11} />
-                      </button>
-                    </div>
+                        >
+                          {/* Sous-tâche indentée */}
+                          <div className="flex items-center gap-1.5 min-w-0 pl-5 pr-1.5">
+                            <CornerDownRight size={11} className="text-indigo-400 flex-shrink-0" />
+                            <span
+                              className={`truncate text-[11px] ${
+                                subtask.completed
+                                  ? 'line-through text-slate-400'
+                                  : 'text-slate-700 dark:text-slate-200'
+                              }`}
+                              title={`${parent.code}.${subIndex + 1} ${subtask.title}`}
+                            >
+                              {subtask.title}
+                            </span>
+                          </div>
 
-                    {/* Responsable */}
-                    <div className="flex items-center gap-1.5 min-w-0 pr-1">
-                      {item.isMilestone ? (
-                        <span className="text-slate-400">—</span>
-                      ) : item.assignee ? (
-                        <>
+                          {/* Responsable */}
+                          <div className="hidden md:flex items-center gap-1.5 min-w-0 pr-1">
+                            {subAssignee ? (
+                              <span className="text-[11px] truncate text-slate-500 dark:text-slate-400">
+                                {subAssignee.name.split(' ')[0]}
+                              </span>
+                            ) : subtask.assigneeId ? (
+                              <span className="text-[11px] truncate text-slate-500 dark:text-slate-400">
+                                {subtask.assigneeId}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )}
+                          </div>
+
+                          {/* Statut */}
+                          <div className="hidden sm:block min-w-0">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                subtask.completed
+                                  ? isDark
+                                    ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/70'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : isDark
+                                    ? 'bg-slate-800 text-slate-300 border-slate-700'
+                                    : 'bg-white text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {subtask.completed ? 'Terminé' : 'À faire'}
+                            </span>
+                          </div>
+
+                          {/* % */}
+                          <div className="hidden md:block text-right text-[11px] font-mono text-slate-500">
+                            {subtask.completed ? '100%' : '0%'}
+                          </div>
+
+                          {/* Coût / Heures */}
+                          {showCosts && (
+                            <div className="hidden lg:block text-right text-[11px] font-mono text-slate-400">
+                              {subtask.estimatedHours ? `${subtask.estimatedHours} h` : '—'}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    }
+
+                    const { item } = row
+                    const isSelected = selectedItem?.id === item.id
+                    const dotCritical = showCriticalPath && item.isCritical
+                    const subCount = item.task.subtasks?.length ?? 0
+                    const isExpanded = expandedSubtaskParents.has(item.id)
+                    return (
+                      <div
+                        key={item.id}
+                        style={{ height: ROW_HEIGHT }}
+                        onClick={() => setSelectedTaskId(item.id)}
+                        onDoubleClick={() => setEditingTask(item.task)}
+                        className={`group grid items-center px-3 sm:px-4 text-xs border-b transition-colors cursor-pointer grid-cols-[1fr] sm:grid-cols-[1.5fr_0.85fr] md:grid-cols-[1.5fr_0.95fr_0.8fr_0.45fr] ${
+                          showCosts
+                            ? 'lg:grid-cols-[1.65fr_1fr_0.82fr_0.45fr_0.75fr]'
+                            : 'lg:grid-cols-[1.75fr_1fr_0.85fr_0.45fr]'
+                        } ${
+                          isDark ? 'border-slate-800/80' : 'border-slate-100'
+                        } ${
+                          isSelected
+                            ? isDark
+                              ? 'bg-indigo-950/60'
+                              : 'bg-indigo-50/80'
+                            : isDark
+                              ? 'bg-slate-900 hover:bg-slate-800/70'
+                              : 'bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        {/* Axe & Tâche */}
+                        <div
+                          className={`flex items-center gap-1.5 min-w-0 pr-1.5 ${
+                            item.depth > 0 ? 'pl-3' : ''
+                          }`}
+                        >
+                          {subCount > 0 ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                toggleSubtaskExpand(item.id)
+                              }}
+                              title={isExpanded ? 'Replier les sous-tâches' : 'Dérouler les sous-tâches'}
+                              className="p-0.5 rounded hover:bg-indigo-500/15 text-indigo-500 flex-shrink-0 cursor-pointer"
+                            >
+                              {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                            </button>
+                          ) : item.isMilestone ? (
+                            <span className="w-2.5 h-2.5 rotate-45 bg-rose-600 flex-shrink-0" />
+                          ) : item.depth > 0 ? (
+                            <CornerDownRight
+                              size={12}
+                              className="text-slate-400 flex-shrink-0"
+                            />
+                          ) : (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                dotCritical ? 'bg-rose-500' : 'bg-blue-500'
+                              }`}
+                            />
+                          )}
                           <span
-                            className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center flex-shrink-0 ${getAvatarTone(
-                              item.assignee.id
+                            className={`truncate ${
+                              item.isSummary || item.depth === 0
+                                ? 'font-semibold'
+                                : 'font-normal text-slate-600 dark:text-slate-300'
+                            }`}
+                            title={`${item.code} ${item.title}`}
+                          >
+                            {item.depth === 0 ? `${item.code} ${item.title}` : item.title}
+                          </span>
+                          {subCount > 0 && (
+                            <span className="px-1.5 py-0.2 rounded-full bg-indigo-500/15 text-indigo-500 text-[10px] font-bold flex-shrink-0">
+                              {subCount}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setEditingTask(item.task)
+                            }}
+                            title="Modifier la tâche (dates, contraintes, sous-tâches, équipe)"
+                            className="opacity-50 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-indigo-500 transition-opacity cursor-pointer flex-shrink-0"
+                          >
+                            <Pencil size={11} />
+                          </button>
+                        </div>
+
+                        {/* Responsable */}
+                        <div className="hidden md:flex items-center gap-1.5 min-w-0 pr-1">
+                          {item.isMilestone ? (
+                            <span className="text-slate-400">—</span>
+                          ) : item.assignee ? (
+                            <>
+                              <span
+                                className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center flex-shrink-0 ${getAvatarTone(
+                                  item.assignee.id
+                                )}`}
+                              >
+                                {getInitials(item.assignee.name)}
+                              </span>
+                              <span className="text-[11px] truncate text-slate-600 dark:text-slate-300">
+                                {item.assignee.name.split(' ')[0]}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic truncate">
+                              Non assigné
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Statut */}
+                        <div className="hidden sm:block min-w-0">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border truncate max-w-full ${getStatusBadgeClass(
+                              item.status
                             )}`}
                           >
-                            {getInitials(item.assignee.name)}
+                            {item.status}
                           </span>
-                          <span className="text-[11px] truncate text-slate-600 dark:text-slate-300">
-                            {item.assignee.name.split(' ')[0]}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic">
-                          Non assigné
-                        </span>
-                      )}
-                    </div>
+                        </div>
 
-                    {/* Statut */}
-                    <div>
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadgeClass(
-                          item.status
-                        )}`}
-                      >
-                        {item.status}
-                      </span>
-                    </div>
+                        {/* % */}
+                        <div
+                          className={`hidden md:block text-right text-[11px] font-mono ${
+                            item.isSummary ? 'font-bold' : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {item.isMilestone ? '—' : `${item.progress}%`}
+                        </div>
 
-                    {/* % */}
-                    <div
-                      className={`text-right text-[11px] font-mono ${
-                        item.isSummary ? 'font-bold' : 'text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {item.isMilestone ? '—' : `${item.progress}%`}
-                    </div>
-
-                    {/* Coût HT */}
-                    {showCosts && (
-                      <div
-                        className={`text-right text-[11px] font-mono ${
-                          item.isSummary
-                            ? 'font-bold text-slate-900 dark:text-white'
-                            : 'text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {formatCurrencyHT(item.costInternalHT)}
+                        {/* Coût HT */}
+                        {showCosts && (
+                          <div
+                            className={`hidden lg:block text-right text-[11px] font-mono ${
+                              item.isSummary
+                                ? 'font-bold text-slate-900 dark:text-white'
+                                : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {formatCurrencyHT(item.costInternalHT)}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
-          {/* RIGHT INTERACTIVE TIMELINE */}
-          <div
-            ref={timelineScrollRef}
-            className="flex-1 overflow-x-auto custom-scrollbar relative select-none"
-          >
-            <div style={{ width: totalTimelineWidth }} className="relative">
+            {/* RIGHT INTERACTIVE TIMELINE */}
+            <div style={{ width: totalTimelineWidth }} className="relative flex-shrink-0">
               {/* Timeline Header */}
               <div
                 style={{ height: HEADER_HEIGHT }}
@@ -1124,7 +1366,7 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
               {/* Timeline Body */}
               <div
                 className="relative"
-                style={{ height: model.items.length * ROW_HEIGHT }}
+                style={{ height: displayRows.length * ROW_HEIGHT }}
               >
                 {/* Vertical column grid lines */}
                 {columns.map((col) => {
@@ -1142,22 +1384,33 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
                 })}
 
                 {/* Horizontal row dividers */}
-                {model.items.map((item, idx) => (
-                  <div
-                    key={`row-bg-${item.id}`}
-                    style={{ top: idx * ROW_HEIGHT, height: ROW_HEIGHT }}
-                    onClick={() => setSelectedTaskId(item.id)}
-                    className={`absolute left-0 right-0 border-b ${
-                      isDark ? 'border-slate-800/70' : 'border-slate-100'
-                    } ${
-                      selectedItem?.id === item.id
-                        ? isDark
-                          ? 'bg-indigo-950/20'
-                          : 'bg-indigo-50/30'
-                        : ''
-                    }`}
-                  />
-                ))}
+                {displayRows.map((row, idx) => {
+                  const rowKey =
+                    row.kind === 'task'
+                      ? `row-bg-${row.item.id}`
+                      : `row-bg-sub-${row.parent.id}-${row.subtask.id}`
+                  const taskId = row.kind === 'task' ? row.item.id : row.parent.id
+                  return (
+                    <div
+                      key={rowKey}
+                      style={{ top: idx * ROW_HEIGHT, height: ROW_HEIGHT }}
+                      onClick={() => setSelectedTaskId(taskId)}
+                      className={`absolute left-0 right-0 border-b ${
+                        isDark ? 'border-slate-800/70' : 'border-slate-100'
+                      } ${
+                        row.kind === 'subtask'
+                          ? isDark
+                            ? 'bg-slate-800/25'
+                            : 'bg-slate-50/50'
+                          : selectedItem?.id === taskId
+                            ? isDark
+                              ? 'bg-indigo-950/20'
+                              : 'bg-indigo-50/30'
+                            : ''
+                      }`}
+                    />
+                  )
+                })}
 
                 {/* Today vertical red line + "Auj." pill */}
                 {todayX >= 0 && todayX <= totalTimelineWidth && (
@@ -1166,7 +1419,7 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
                     className="pointer-events-none absolute top-0 bottom-0 z-10"
                   >
                     <div className="w-[1.5px] h-full bg-rose-500/80" />
-                    <span className="absolute -top-0.5 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold shadow-sm">
+                    <span className="absolute top-1 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold shadow-sm">
                       Auj.
                     </span>
                   </div>
@@ -1176,34 +1429,57 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
                 <svg
                   className="pointer-events-none absolute inset-0 z-10"
                   width={totalTimelineWidth}
-                  height={model.items.length * ROW_HEIGHT}
+                  height={displayRows.length * ROW_HEIGHT}
                 >
-                  {model.items.map((succ, succIdx) => {
-                    const succY = succIdx * ROW_HEIGHT + ROW_HEIGHT / 2
+                  {displayRows.map((row, rowIdx) => {
+                    if (row.kind === 'subtask') {
+                      const pIdx = rowIndexMap.get(row.parent.id)
+                      if (pIdx === undefined) return null
+                      const pX = dayToX(row.parent.startDay) + 8
+                      const pY = pIdx * ROW_HEIGHT + ROW_HEIGHT / 2
+                      const sX = dayToX(row.startDay)
+                      const sY = rowIdx * ROW_HEIGHT + ROW_HEIGHT / 2
+                      return (
+                        <path
+                          key={`sub-hier-${row.parent.id}-${row.subtask.id}`}
+                          d={`M ${pX} ${pY + 12} L ${pX} ${sY} L ${sX - 4} ${sY}`}
+                          fill="none"
+                          stroke={isDark ? '#6366F1' : '#A5B4FC'}
+                          strokeWidth={1.2}
+                          strokeDasharray="3 2"
+                        />
+                      )
+                    }
+
+                    const succ = row.item
+                    const succY = rowIdx * ROW_HEIGHT + ROW_HEIGHT / 2
                     const succX = dayToX(succ.startDay)
 
                     // Also draw soft hierarchy connector from parent to child
                     const lines: React.ReactNode[] = []
                     if (succ.parentId && rowIndexMap.has(succ.parentId)) {
                       const pIdx = rowIndexMap.get(succ.parentId)!
-                      const parentItem = model.items[pIdx]
-                      const pX = dayToX(parentItem.startDay) + 8
-                      const pY = pIdx * ROW_HEIGHT + ROW_HEIGHT / 2
-                      lines.push(
-                        <path
-                          key={`hier-${parentItem.id}-${succ.id}`}
-                          d={`M ${pX} ${pY + 12} L ${pX} ${succY} L ${succX - 4} ${succY}`}
-                          fill="none"
-                          stroke={isDark ? '#475569' : '#CBD5E1'}
-                          strokeWidth={1.2}
-                        />
-                      )
+                      const parentItem = model.items.find((x) => x.id === succ.parentId)
+                      if (parentItem) {
+                        const pX = dayToX(parentItem.startDay) + 8
+                        const pY = pIdx * ROW_HEIGHT + ROW_HEIGHT / 2
+                        lines.push(
+                          <path
+                            key={`hier-${parentItem.id}-${succ.id}`}
+                            d={`M ${pX} ${pY + 12} L ${pX} ${succY} L ${succX - 4} ${succY}`}
+                            fill="none"
+                            stroke={isDark ? '#475569' : '#CBD5E1'}
+                            strokeWidth={1.2}
+                          />
+                        )
+                      }
                     }
 
                     succ.dependencies.forEach((dep) => {
                       const predIdx = rowIndexMap.get(dep.predecessorId)
                       if (predIdx === undefined) return
-                      const pred = model.items[predIdx]
+                      const pred = model.items.find((x) => x.id === dep.predecessorId)
+                      if (!pred) return
                       const predX =
                         dep.type === 'SS'
                           ? dayToX(pred.startDay)
@@ -1250,9 +1526,40 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
                   })}
                 </svg>
 
-                {/* Task Bars & Baseline Bars */}
-                {model.items.map((item, idx) => {
+                {/* Task Bars, Subtask Bars & Baseline Bars */}
+                {displayRows.map((row, idx) => {
                   const rowTop = idx * ROW_HEIGHT
+
+                  if (row.kind === 'subtask') {
+                    const subLeft = dayToX(row.startDay)
+                    const subWidth = Math.max(24, Math.round(row.durationDays * pxPerDay))
+                    return (
+                      <div
+                        key={`subbar-${row.parent.id}-${row.subtask.id}`}
+                        style={{
+                          top: rowTop + 14,
+                          left: subLeft,
+                          width: subWidth,
+                          height: ROW_HEIGHT - 28,
+                        }}
+                        onDoubleClick={() => setEditingTask(row.parent.task)}
+                        title={`${row.subtask.title} (${row.durationDays} j${
+                          row.subtask.estimatedHours ? ` · ${row.subtask.estimatedHours} h` : ''
+                        })`}
+                        className={`absolute z-20 rounded-lg flex items-center px-2 text-[10px] font-semibold shadow-2xs cursor-pointer ${
+                          row.subtask.completed
+                            ? 'bg-emerald-500/85 text-white'
+                            : isDark
+                              ? 'bg-indigo-500/75 text-white'
+                              : 'bg-indigo-500/85 text-white'
+                        }`}
+                      >
+                        <span className="truncate">{row.subtask.title}</span>
+                      </div>
+                    )
+                  }
+
+                  const { item } = row
                   const barLeft = dayToX(item.startDay)
                   const barWidth = Math.max(
                     26,
@@ -1407,7 +1714,7 @@ export const GanttView: React.FC<GanttViewProps> = ({ theme = 'light' }) => {
       {/* 4. BOTTOM SELECTED TASK INSPECTOR BAR */}
       {selectedItem && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t ${
+          className={`flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-2.5 border-t shrink-0 ${
             isDark
               ? 'bg-slate-900/95 border-slate-800'
               : 'bg-slate-50/70 border-slate-200/80'

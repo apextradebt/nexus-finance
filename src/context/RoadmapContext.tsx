@@ -387,6 +387,11 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
             tagIds: (card.tags ?? []).map((l) => String(l.id)),
             dueDate: formatShortDate(card.duedate),
             dueDateIso: card.duedate,
+            startDate: card.startDate,
+            endDate: card.endDate ?? (card.duedate ? card.duedate.slice(0, 10) : undefined),
+            estimatedHours: card.estimatedHours,
+            dependencies: card.dependencies ?? [],
+            subtasks: card.subtasks ?? [],
             assigneeIds: (card.assignedUsers ?? []).map((u) => u.uid),
             createdAt: card.createdAt
               ? new Date(card.createdAt * 1000).toISOString()
@@ -853,9 +858,11 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
 
       try {
         const parsedIso =
-          updated.dueDateIso !== undefined
-            ? updated.dueDateIso
-            : toIsoDateString(updated.dueDate) ?? null
+          updated.endDate
+            ? `${updated.endDate.slice(0, 10)}T12:00:00.000Z`
+            : updated.dueDateIso !== undefined
+              ? updated.dueDateIso
+              : toIsoDateString(updated.dueDate) ?? null
 
         const saved = await roadmapApi.updateTask(activeProject.id, updated.id, {
           title: updated.title,
@@ -863,6 +870,11 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
           duedate: parsedIso,
           assignedUsers: updated.assigneeIds,
           order: updated.order,
+          startDate: updated.startDate ?? null,
+          endDate: updated.endDate ?? null,
+          estimatedHours: updated.estimatedHours ?? null,
+          dependencies: updated.dependencies ?? [],
+          subtasks: updated.subtasks ?? [],
         })
 
         if (previous && previous.columnId !== updated.columnId && targetStackId) {
@@ -880,6 +892,11 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
                 stackId: targetStackId || saved.stackId,
                 dueDate: formatShortDate(saved.duedate) || updated.dueDate,
                 dueDateIso: saved.duedate,
+                startDate: saved.startDate ?? updated.startDate,
+                endDate: saved.endDate ?? updated.endDate,
+                estimatedHours: saved.estimatedHours ?? updated.estimatedHours,
+                dependencies: saved.dependencies ?? updated.dependencies ?? [],
+                subtasks: saved.subtasks ?? updated.subtasks ?? [],
               }
               : t
           )

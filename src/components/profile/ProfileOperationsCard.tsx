@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Plus, User } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Plus, Trash2, User } from 'lucide-react'
+import { ConfirmDialog } from '../common/ConfirmDialog'
 import type { PersonalPnLEntry } from './presets'
 import { formatEur, getCardClass, getInputClass, getSubtleText } from './StyleClass'
 
@@ -7,12 +8,14 @@ interface ProfileOperationsCardProps {
   theme: 'light' | 'dark'
   entries: PersonalPnLEntry[]
   onAddEntry: (entry: PersonalPnLEntry) => void
+  onDeleteEntry: (id: string) => void
 }
 
 export default function ProfileOperationsCard({
   theme,
   entries,
   onAddEntry,
+  onDeleteEntry,
 }: ProfileOperationsCardProps) {
   const isDark = theme === 'dark'
   const cardClass = getCardClass(isDark)
@@ -20,6 +23,7 @@ export default function ProfileOperationsCard({
   const inputClass = getInputClass(isDark)
 
   const [showAddForm, setShowAddForm] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<PersonalPnLEntry | null>(null)
   const [newLabel, setNewLabel] = useState('')
   const [newCategory, setNewCategory] = useState('Actions')
   const [newType, setNewType] = useState<'gain' | 'perte'>('gain')
@@ -121,45 +125,85 @@ export default function ProfileOperationsCard({
       )}
 
       <div className="flex-1 space-y-2.5 overflow-y-auto pr-1">
-        {entries.map((entry) => {
-          const isGain = entry.amount >= 0
-          return (
-            <div
-              key={entry.id}
-              className={`flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 transition ${
-                isDark
-                  ? 'bg-slate-800/60 hover:bg-slate-800'
-                  : 'bg-slate-50/90 hover:bg-slate-100'
-              }`}
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                    isGain
-                      ? 'bg-emerald-500/15 text-emerald-500'
-                      : 'bg-rose-500/15 text-rose-500'
-                  }`}
-                >
-                  {isGain ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold">{entry.label}</p>
-                  <p className={`text-[11px] ${subtleText}`}>
-                    {entry.category} · {entry.date}
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`shrink-0 text-xs font-bold tabular-nums ${
-                  isGain ? 'text-emerald-500' : 'text-rose-500'
+        {entries.length === 0 ? (
+          <p className={`py-8 text-center text-xs ${subtleText}`}>
+            Aucune opération enregistrée.
+          </p>
+        ) : (
+          entries.map((entry) => {
+            const isGain = entry.amount >= 0
+            return (
+              <div
+                key={entry.id}
+                className={`group flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 transition ${
+                  isDark
+                    ? 'bg-slate-800/60 hover:bg-slate-800'
+                    : 'bg-slate-50/90 hover:bg-slate-100'
                 }`}
               >
-                {formatEur(entry.amount, true)}
-              </span>
-            </div>
-          )
-        })}
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                      isGain
+                        ? 'bg-emerald-500/15 text-emerald-500'
+                        : 'bg-rose-500/15 text-rose-500'
+                    }`}
+                  >
+                    {isGain ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold">{entry.label}</p>
+                    <p className={`text-[11px] ${subtleText}`}>
+                      {entry.category} · {entry.date}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span
+                    className={`text-xs font-bold tabular-nums ${
+                      isGain ? 'text-emerald-500' : 'text-rose-500'
+                    }`}
+                  >
+                    {formatEur(entry.amount, true)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(entry)}
+                    title="Supprimer l'opération"
+                    aria-label={`Supprimer ${entry.label}`}
+                    className={`rounded-lg p-1.5 transition cursor-pointer ${
+                      isDark
+                        ? 'text-slate-500 hover:bg-rose-500/15 hover:text-rose-400'
+                        : 'text-slate-400 hover:bg-rose-50 hover:text-rose-600'
+                    }`}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            )
+          })
+        )}
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        theme={theme}
+        title="Supprimer cette opération ?"
+        message={
+          pendingDelete
+            ? `L'opération « ${pendingDelete.label} » (${formatEur(pendingDelete.amount, true)}) sera définitivement supprimée de votre historique.`
+            : ''
+        }
+        confirmLabel="Supprimer"
+        onConfirm={() => {
+          if (pendingDelete) {
+            onDeleteEntry(pendingDelete.id)
+          }
+          setPendingDelete(null)
+        }}
+        onCancel={() => setPendingDelete(null)}
+      />
     </section>
   )
 }

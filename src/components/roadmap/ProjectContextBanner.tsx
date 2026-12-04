@@ -81,11 +81,10 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
 
   return (
     <div
-      className={`rounded-3xl p-6 transition-all duration-300 backdrop-blur-md ${
-        isDark
+      className={`rounded-3xl p-6 transition-all duration-300 backdrop-blur-md ${isDark
           ? 'bg-slate-900/85 border border-slate-700/60 shadow-[0_8px_32px_rgba(0,0,0,0.5)] text-white'
           : 'bg-white/95 border border-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.04)] text-slate-800'
-      }`}
+        }`}
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         {/* Left: Project Title & Editable Description */}
@@ -104,11 +103,10 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
                       setIsEditingTitle(false)
                     }
                   }}
-                  className={`flex-1 px-3 py-1 rounded-xl text-xl font-bold border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                    isDark
+                  className={`flex-1 px-3 py-1 rounded-xl text-xl font-bold border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${isDark
                       ? 'bg-slate-800 border-slate-700 text-white'
                       : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
+                    }`}
                   autoFocus
                 />
                 <button
@@ -147,9 +145,7 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
                 />
               </div>
             )}
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40">
-              En cours
-            </span>
+
           </div>
 
           {/* Badges Entreprise / Type / Budget / Lien externe */}
@@ -157,57 +153,54 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
             activeProject.category ||
             activeProject.budget !== undefined ||
             activeProject.externalUrl) && (
-            <div className="mb-2.5 flex flex-wrap items-center gap-2">
-              {activeProject.companyId && (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                    isDark
-                      ? 'border-slate-700 bg-slate-800/80 text-slate-200'
-                      : 'border-slate-200 bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <Building2 size={11} className="text-indigo-500" />
-                  {entities.find((e) => e.id === activeProject.companyId)?.name ??
-                    activeProject.companyId}
-                </span>
-              )}
+              <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                {activeProject.companyId && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${isDark
+                        ? 'border-slate-700 bg-slate-800/80 text-slate-200'
+                        : 'border-slate-200 bg-slate-100 text-slate-700'
+                      }`}
+                  >
+                    <Building2 size={11} className="text-indigo-500" />
+                    {entities.find((e) => e.id === activeProject.companyId)?.name ??
+                      activeProject.companyId}
+                  </span>
+                )}
 
-              {activeProject.category && PROJECT_CATEGORY_META[activeProject.category] && (
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                    PROJECT_CATEGORY_META[activeProject.category].badgeClass
-                  }`}
-                >
-                  {PROJECT_CATEGORY_META[activeProject.category].label}
-                </span>
-              )}
+                {activeProject.category && PROJECT_CATEGORY_META[activeProject.category] && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${PROJECT_CATEGORY_META[activeProject.category].badgeClass
+                      }`}
+                  >
+                    {PROJECT_CATEGORY_META[activeProject.category].label}
+                  </span>
+                )}
 
-              {activeProject.budget !== undefined && (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                    isDark
-                      ? 'bg-slate-800 text-slate-200'
-                      : 'bg-slate-100 text-slate-700'
-                  }`}
-                >
-                  <Euro size={11} className="text-emerald-500" />
-                  {activeProject.budget.toLocaleString('fr-FR')} €
-                </span>
-              )}
+                {activeProject.budget !== undefined && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${isDark
+                        ? 'bg-slate-800 text-slate-200'
+                        : 'bg-slate-100 text-slate-700'
+                      }`}
+                  >
+                    <Euro size={11} className="text-emerald-500" />
+                    {activeProject.budget.toLocaleString('fr-FR')} €
+                  </span>
+                )}
 
-              {activeProject.externalUrl && (
-                <button
-                  type="button"
-                  onClick={() => void openExternalUrl(activeProject.externalUrl!)}
-                  className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-500/25 dark:text-indigo-300 cursor-pointer"
-                  title={activeProject.externalUrl}
-                >
-                  <ExternalLink size={11} />
-                  Ouvrir le lien / l'annonce
-                </button>
-              )}
-            </div>
-          )}
+                {activeProject.externalUrl && (
+                  <button
+                    type="button"
+                    onClick={() => void openExternalUrl(activeProject.externalUrl!)}
+                    className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-500/25 dark:text-indigo-300 cursor-pointer"
+                    title={activeProject.externalUrl}
+                  >
+                    <ExternalLink size={11} />
+                    Ouvrir le lien / l'annonce
+                  </button>
+                )}
+              </div>
+            )}
 
           {/* Editable description */}
           {isEditingDesc ? (
@@ -216,11 +209,10 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
                 value={descText}
                 onChange={(e) => setDescText(e.target.value)}
                 rows={2}
-                className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none ${
-                  isDark
+                className={`w-full p-2.5 rounded-xl text-sm border focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none ${isDark
                     ? 'bg-slate-800 border-slate-700 text-white'
                     : 'bg-slate-50 border-slate-200 text-slate-800'
-                }`}
+                  }`}
                 placeholder="Ajouter une description..."
                 autoFocus
               />
@@ -256,9 +248,8 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
               title="Cliquer pour modifier la description"
             >
               <p
-                className={`text-sm leading-relaxed transition-colors ${
-                  isDark ? 'text-slate-300' : 'text-slate-500'
-                }`}
+                className={`text-sm leading-relaxed transition-colors ${isDark ? 'text-slate-300' : 'text-slate-500'
+                  }`}
               >
                 {activeProject.description || (
                   <span className="italic text-slate-400">
@@ -306,11 +297,10 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
                 type="button"
                 onClick={() => setIsManageMembersOpen(true)}
                 title="Gérer l'équipe du projet"
-                className={`flex items-center justify-center w-9 h-9 rounded-full border-2 border-dashed transition-all hover:scale-105 cursor-pointer ${
-                  isDark
+                className={`flex items-center justify-center w-9 h-9 rounded-full border-2 border-dashed transition-all hover:scale-105 cursor-pointer ${isDark
                     ? 'border-slate-600 text-slate-400 hover:text-white hover:border-slate-400 bg-slate-800/50'
                     : 'border-slate-300 text-slate-500 hover:text-[#111827] hover:border-slate-400 bg-white/70'
-                }`}
+                  }`}
               >
                 <UserPlus size={14} />
               </button>
@@ -342,9 +332,8 @@ export const ProjectContextBanner: React.FC<ProjectContextBannerProps> = ({
                 </span>
               </div>
               <div
-                className={`w-full h-2 rounded-full overflow-hidden ${
-                  isDark ? 'bg-slate-800' : 'bg-slate-100'
-                }`}
+                className={`w-full h-2 rounded-full overflow-hidden ${isDark ? 'bg-slate-800' : 'bg-slate-100'
+                  }`}
               >
                 <motion.div
                   initial={{ width: 0 }}

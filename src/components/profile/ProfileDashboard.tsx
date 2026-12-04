@@ -14,9 +14,9 @@ import ProfileOperationsCard from './ProfileOperationsCard'
 function loadEntries(): PersonalPnLEntry[] {
   try {
     const raw = localStorage.getItem(PNL_STORAGE_KEY)
-    if (!raw) return DEFAULT_ENTRIES
+    if (raw === null) return DEFAULT_ENTRIES
     const parsed = JSON.parse(raw) as PersonalPnLEntry[]
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_ENTRIES
+    return Array.isArray(parsed) ? parsed : DEFAULT_ENTRIES
   } catch {
     return DEFAULT_ENTRIES
   }
@@ -44,44 +44,55 @@ export default function ProfileDashboard({
     }
   }, [entries])
 
+  const { deltaGains, deltaPertes } = useMemo(() => {
+    const defaultGains = DEFAULT_ENTRIES.filter((e) => e.amount > 0).reduce(
+      (sum, e) => sum + e.amount,
+      0,
+    )
+    const defaultPertes = DEFAULT_ENTRIES.filter((e) => e.amount < 0).reduce(
+      (sum, e) => sum + Math.abs(e.amount),
+      0,
+    )
+    const currentGains = entries
+      .filter((e) => e.amount > 0)
+      .reduce((sum, e) => sum + e.amount, 0)
+    const currentPertes = entries
+      .filter((e) => e.amount < 0)
+      .reduce((sum, e) => sum + Math.abs(e.amount), 0)
+
+    return {
+      deltaGains: currentGains - defaultGains,
+      deltaPertes: currentPertes - defaultPertes,
+    }
+  }, [entries])
+
   const stats = useMemo(() => {
     const baseGains = MONTHLY_HISTORY.reduce((sum, m) => sum + m.gains, 0)
     const basePertes = MONTHLY_HISTORY.reduce((sum, m) => sum + m.pertes, 0)
 
-    const extraEntries = entries.slice(0, Math.max(0, entries.length - DEFAULT_ENTRIES.length))
-    const extraGains = extraEntries
-      .filter((e) => e.amount > 0)
-      .reduce((sum, e) => sum + e.amount, 0)
-    const extraPertes = extraEntries
-      .filter((e) => e.amount < 0)
-      .reduce((sum, e) => sum + Math.abs(e.amount), 0)
-
-    const totalGains = baseGains + extraGains
-    const totalPertes = basePertes + extraPertes
+    const totalGains = Math.max(0, baseGains + deltaGains)
+    const totalPertes = Math.max(0, basePertes + deltaPertes)
     const netPnL = totalGains - totalPertes
 
     const winningCount = entries.filter((e) => e.amount > 0).length
     const winRate = entries.length > 0 ? Math.round((winningCount / entries.length) * 100) : 0
 
     return { totalGains, totalPertes, netPnL, winRate, entriesCount: entries.length }
-  }, [entries])
+  }, [entries, deltaGains, deltaPertes])
 
   const chartData = useMemo(() => {
     const slice = range === '6m' ? MONTHLY_HISTORY.slice(-6) : MONTHLY_HISTORY
-    const extraEntries = entries.slice(0, Math.max(0, entries.length - DEFAULT_ENTRIES.length))
-    const extraGains = extraEntries
-      .filter((e) => e.amount > 0)
-      .reduce((sum, e) => sum + e.amount, 0)
-    const extraPertes = extraEntries
-      .filter((e) => e.amount < 0)
-      .reduce((sum, e) => sum + Math.abs(e.amount), 0)
 
     return slice.map((item, idx) =>
       idx === slice.length - 1
-        ? { ...item, gains: item.gains + extraGains, pertes: item.pertes + extraPertes }
+        ? {
+            ...item,
+            gains: Math.max(0, item.gains + deltaGains),
+            pertes: Math.max(0, item.pertes + deltaPertes),
+          }
         : item,
     )
-  }, [range, entries])
+  }, [range, deltaGains, deltaPertes])
 
   return (
     <motion.div
@@ -110,6 +121,9 @@ export default function ProfileDashboard({
             theme={theme}
             entries={entries}
             onAddEntry={(entry) => setEntries((prev) => [entry, ...prev])}
+            onDeleteEntry={(id) =>
+              setEntries((prev) => prev.filter((entry) => entry.id !== id))
+            }
           />
         </div>
       </div>

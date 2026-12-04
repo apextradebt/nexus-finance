@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useRoadmap } from '../../context/RoadmapContext'
+import { ConfirmDialog } from '../common/ConfirmDialog'
 
 interface ProjectControlBarProps {
   theme?: 'light' | 'dark'
@@ -34,6 +35,8 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
   } = useRoadmap()
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null)
+  const [isDeletingProject, setIsDeletingProject] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const isDark = theme === 'dark'
@@ -79,11 +82,11 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
     label: string
     icon: React.ReactNode
   }[] = [
-    { id: 'roadmap', label: 'Task Roadmap', icon: <FolderKanban size={14} className="opacity-70" /> },
-    { id: 'gantt', label: 'Gantt', icon: <GanttChart size={14} className="opacity-70" /> },
-    { id: 'files', label: 'Files', icon: <Upload size={14} className="opacity-70" /> },
-    { id: 'notes', label: 'Notes/Autres', icon: <FilePlus size={14} className="opacity-70" /> },
-  ]
+      { id: 'roadmap', label: 'Task Roadmap', icon: <FolderKanban size={14} className="opacity-70" /> },
+      { id: 'gantt', label: 'Gantt', icon: <GanttChart size={14} className="opacity-70" /> },
+      { id: 'files', label: 'Files', icon: <Upload size={14} className="opacity-70" /> },
+      { id: 'notes', label: 'Notes/Autres', icon: <FilePlus size={14} className="opacity-70" /> },
+    ]
 
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -98,11 +101,10 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
 
       {/* Left: View Tabs */}
       <nav
-        className={`inline-flex items-center gap-1.5 p-1 rounded-full backdrop-blur-md transition-colors duration-200 ${
-          isDark
+        className={`inline-flex items-center gap-1.5 p-1 rounded-full backdrop-blur-md transition-colors duration-200 ${isDark
             ? 'bg-slate-900/80 border border-slate-700/60 shadow-[0_4px_20px_rgba(0,0,0,0.4)]'
             : 'bg-white/95 border border-slate-200/60 shadow-[0_2px_12px_rgba(0,0,0,0.04)]'
-        }`}
+          }`}
         role="tablist"
       >
         {tabs.map((tab) => {
@@ -116,13 +118,12 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
               onClick={() => setActiveTab(tab.id)}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className={`flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-medium transition-all duration-200 cursor-pointer ${
-                isActive
+              className={`flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-medium transition-all duration-200 cursor-pointer ${isActive
                   ? 'bg-[#111827] text-white shadow-sm font-semibold'
                   : isDark
-                  ? 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
-                  : 'text-[#4B5563] hover:text-[#111827] hover:bg-slate-100/70'
-              }`}
+                    ? 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                    : 'text-[#4B5563] hover:text-[#111827] hover:bg-slate-100/70'
+                }`}
             >
               {tab.icon}
               <span>{tab.label}</span>
@@ -140,21 +141,12 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-[13px] font-medium backdrop-blur-md transition-all cursor-pointer ${
-              isDark
+            className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-[13px] font-medium backdrop-blur-md transition-all cursor-pointer ${isDark
                 ? 'bg-slate-900/80 border border-slate-700/60 text-slate-100 hover:bg-slate-800'
                 : 'bg-white/95 border border-slate-200/70 text-[#1E293B] hover:bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)]'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                isLoadingProjects
-                  ? 'bg-amber-400 animate-pulse'
-                  : activeProject
-                  ? 'bg-emerald-400 animate-pulse'
-                  : 'bg-slate-400'
               }`}
-            />
+          >
+
             <span className="max-w-[200px] truncate">
               {isLoadingProjects && !activeProject
                 ? 'Chargement...'
@@ -162,9 +154,8 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
             </span>
             <ChevronDown
               size={14}
-              className={`transition-transform duration-200 text-slate-400 ${
-                isDropdownOpen ? 'rotate-180' : ''
-              }`}
+              className={`transition-transform duration-200 text-slate-400 ${isDropdownOpen ? 'rotate-180' : ''
+                }`}
             />
           </motion.button>
 
@@ -176,11 +167,10 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 6, scale: 0.96 }}
                 transition={{ duration: 0.15 }}
-                className={`absolute right-0 mt-2 w-72 rounded-2xl p-2 z-50 backdrop-blur-xl shadow-2xl ${
-                  isDark
+                className={`absolute right-0 mt-2 w-72 rounded-2xl p-2 z-50 backdrop-blur-xl shadow-2xl ${isDark
                     ? 'bg-slate-900/95 border border-slate-700/70 text-slate-100 shadow-[0_12px_40px_rgba(0,0,0,0.6)]'
                     : 'bg-white/95 border border-slate-100 text-slate-800 shadow-[0_12px_40px_rgba(0,0,0,0.12)]'
-                }`}
+                  }`}
               >
                 <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Projets Actifs ({projects.length})
@@ -197,15 +187,14 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
                       return (
                         <div
                           key={proj.id}
-                          className={`group flex items-center justify-between rounded-xl transition-colors ${
-                            isCurrent
+                          className={`group flex items-center justify-between rounded-xl transition-colors ${isCurrent
                               ? isDark
                                 ? 'bg-slate-800 text-white font-medium'
                                 : 'bg-slate-100 text-[#111827] font-semibold'
                               : isDark
-                              ? 'text-slate-300 hover:bg-slate-800/60'
-                              : 'text-slate-600 hover:bg-slate-50'
-                          }`}
+                                ? 'text-slate-300 hover:bg-slate-800/60'
+                                : 'text-slate-600 hover:bg-slate-50'
+                            }`}
                         >
                           <button
                             type="button"
@@ -225,7 +214,8 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
                             title="Supprimer ce projet"
                             onClick={(e) => {
                               e.stopPropagation()
-                              void deleteProject(proj.id)
+                              setIsDropdownOpen(false)
+                              setProjectToDelete({ id: proj.id, name: proj.name })
                             }}
                             className="opacity-0 group-hover:opacity-100 p-1.5 mr-1 rounded-lg text-slate-400 hover:text-rose-500 transition-opacity cursor-pointer"
                           >
@@ -238,9 +228,8 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
                 </div>
 
                 <div
-                  className={`mt-2 pt-2 border-t ${
-                    isDark ? 'border-slate-800' : 'border-slate-100'
-                  }`}
+                  className={`mt-2 pt-2 border-t ${isDark ? 'border-slate-800' : 'border-slate-100'
+                    }`}
                 >
                   <button
                     type="button"
@@ -269,16 +258,33 @@ export const ProjectControlBar: React.FC<ProjectControlBarProps> = ({
             !activeProject
               ? 'Nouveau projet'
               : activeTab === 'roadmap' || activeTab === 'gantt'
-              ? 'Ajouter une tâche'
-              : activeTab === 'files'
-              ? 'Importer un fichier'
-              : 'Créer une note'
+                ? 'Ajouter une tâche'
+                : activeTab === 'files'
+                  ? 'Importer un fichier'
+                  : 'Créer une note'
           }
           className="flex items-center justify-center w-10 h-10 rounded-full bg-[#111827] text-white shadow-md hover:bg-black transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]/40"
         >
           <Plus size={18} strokeWidth={2.5} />
         </motion.button>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(projectToDelete)}
+        theme={theme}
+        title="Supprimer ce projet ?"
+        message={`Êtes-vous sûr de vouloir supprimer le projet « ${projectToDelete?.name ?? ''} » ? Toutes les tâches associées sur le tableau Deck seront supprimées. Cette action est irréversible.`}
+        confirmLabel="Supprimer le projet"
+        isLoading={isDeletingProject}
+        onCancel={() => setProjectToDelete(null)}
+        onConfirm={async () => {
+          if (!projectToDelete) return
+          setIsDeletingProject(true)
+          await deleteProject(projectToDelete.id)
+          setIsDeletingProject(false)
+          setProjectToDelete(null)
+        }}
+      />
     </div>
   )
 }
