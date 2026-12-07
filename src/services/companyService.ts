@@ -8,137 +8,9 @@ import type {
 } from '../types/company'
 
 export const DEFAULT_ENTITIES: CompanyEntity[] = [
-  {
-    id: 'ent-holding',
-    name: 'Holding Nexus',
-    type: 'Holding',
-    manager: 'Marc Delattre',
-    capital: 500000,
-    taxRegime: 'IS - Régime Mère-Fille',
-    revolutIban: 'FR76 1005 7000 0123 4567 8901 234',
-    revolutBalance: 485200,
-    taxRate: 1.25,
-    description: 'Société mère animatrice du groupe, détenant les participations des filiales opérationnelles et immobilières.'
-  },
-  {
-    id: 'ent-sas-info',
-    name: 'SAS Informatique',
-    type: 'SAS',
-    manager: 'Sophie Martin',
-    capital: 100000,
-    taxRegime: 'IS Standard',
-    revolutIban: 'FR76 1005 7000 0234 5678 9012 345',
-    revolutBalance: 142850,
-    taxRate: 25,
-    parentEntityId: 'ent-holding',
-    description: 'Services d ingénierie logicielle, intégration cloud et cybersécurité pour grands comptes.'
-  },
-  {
-    id: 'ent-sas-horlogerie',
-    name: 'SAS Horlogerie',
-    type: 'SAS',
-    manager: 'Alexandre Roux',
-    capital: 150000,
-    taxRegime: 'IS Standard',
-    revolutIban: 'FR76 1005 7000 0345 6789 0123 456',
-    revolutBalance: 98400,
-    taxRate: 25,
-    parentEntityId: 'ent-holding',
-    description: 'Conception et fabrication de composants horlogers de haute précision et mécanique de pointe.'
-  },
-  {
-    id: 'ent-sci',
-    name: 'SCI Patrimoine',
-    type: 'SCI',
-    manager: 'Marc Delattre',
-    capital: 50000,
-    taxRegime: 'IS Standard',
-    revolutIban: 'FR76 1005 7000 0456 7890 1234 567',
-    revolutBalance: 260000,
-    taxRate: 15,
-    parentEntityId: 'ent-holding',
-    description: 'Détention et gestion du patrimoine immobilier d exploitation et foncier professionnel du groupe.'
-  }
 ]
 
-export const DEFAULT_TRANSACTIONS: RevolutTransaction[] = [
-  {
-    id: 'tx-01',
-    entityId: 'ent-sas-info',
-    date: '21 Nov 2026',
-    counterparty: 'Client Apex Dynamics Corp',
-    amount: 38400,
-    type: 'credit',
-    category: 'Virement commercial',
-    status: 'Rapproché',
-    matchedDocumentName: 'FAC-2026-118_ApexDynamics.pdf'
-  },
-  {
-    id: 'tx-02',
-    entityId: 'ent-sas-info',
-    date: '19 Nov 2026',
-    counterparty: 'AWS Cloud Services EMEA',
-    amount: -4250,
-    type: 'debit',
-    category: 'Hébergement & Cloud',
-    status: 'Rapproché',
-    matchedDocumentName: 'AWS_Billing_Nov2026.pdf'
-  },
-  {
-    id: 'tx-03',
-    entityId: 'ent-sas-info',
-    date: '16 Nov 2026',
-    counterparty: 'Datadog France SAS',
-    amount: -1890,
-    type: 'debit',
-    category: 'Monitoring & Observabilité',
-    status: 'Rapproché',
-    matchedDocumentName: 'Datadog_Invoice_Q4.pdf'
-  },
-  {
-    id: 'tx-04',
-    entityId: 'ent-sas-info',
-    date: '14 Nov 2026',
-    counterparty: 'Holding Nexus (Management Fees)',
-    amount: -15000,
-    type: 'debit',
-    category: 'Frais de gestion intra-groupe',
-    status: 'Rapproché',
-    matchedDocumentName: 'Nexus_ManagementFees_Nov.pdf'
-  },
-  {
-    id: 'tx-05',
-    entityId: 'ent-sas-info',
-    date: '10 Nov 2026',
-    counterparty: 'Client Solaria Tech',
-    amount: 24600,
-    type: 'credit',
-    category: 'Acompte projet',
-    status: 'En attente'
-  },
-  {
-    id: 'tx-06',
-    entityId: 'ent-holding',
-    date: '20 Nov 2026',
-    counterparty: 'Dividendes SAS Informatique (Mère-Fille)',
-    amount: 100000,
-    type: 'credit',
-    category: 'Dividendes exonérés 95%',
-    status: 'Rapproché',
-    matchedDocumentName: 'Distribution_Dividendes_2026.pdf'
-  },
-  {
-    id: 'tx-07',
-    entityId: 'ent-holding',
-    date: '18 Nov 2026',
-    counterparty: 'Apport SCI Patrimoine (Compte courant d associé)',
-    amount: -60000,
-    type: 'debit',
-    category: 'Réinvestissement immobilier',
-    status: 'Rapproché',
-    matchedDocumentName: 'Convention_Pret_SCI_Nexus.pdf'
-  }
-]
+export const DEFAULT_TRANSACTIONS: RevolutTransaction[] = []
 
 export const DEFAULT_RULES: CompanyRule[] = [
   // Legal Rules for SAS Informatique
@@ -206,82 +78,27 @@ export const DEFAULT_RULES: CompanyRule[] = [
   }
 ]
 
-export const DEFAULT_DOCUMENTS: CompanyDocument[] = [
-  {
-    id: 'doc-01',
-    entityId: 'ent-sas-info',
-    name: 'FAC-2026-118_ApexDynamics.pdf',
-    size: 420000,
-    category: 'Facture client',
-    amountTTC: 38400,
-    date: '21 Nov 2026',
-    revolutMatched: true,
-    matchedTransactionId: 'tx-01'
-  },
-  {
-    id: 'doc-02',
-    entityId: 'ent-sas-info',
-    name: 'AWS_Billing_Nov2026.pdf',
-    size: 890000,
-    category: 'Facture fournisseur',
-    amountTTC: 4250,
-    date: '19 Nov 2026',
-    revolutMatched: true,
-    matchedTransactionId: 'tx-02'
-  },
-  {
-    id: 'doc-03',
-    entityId: 'ent-sas-info',
-    name: 'Datadog_Invoice_Q4.pdf',
-    size: 240000,
-    category: 'Facture fournisseur',
-    amountTTC: 1890,
-    date: '16 Nov 2026',
-    revolutMatched: true,
-    matchedTransactionId: 'tx-03'
-  },
-  {
-    id: 'doc-04',
-    entityId: 'ent-sas-info',
-    name: 'Nexus_ManagementFees_Nov.pdf',
-    size: 310000,
-    category: 'Facture fournisseur',
-    amountTTC: 15000,
-    date: '14 Nov 2026',
-    revolutMatched: true,
-    matchedTransactionId: 'tx-04'
-  },
-  {
-    id: 'doc-05',
-    entityId: 'ent-sas-info',
-    name: 'DEVIS-2026-092_CyberAudit_BanquePopulaire.pdf',
-    size: 1150000,
-    category: 'Devis',
-    amountTTC: 54000,
-    date: '08 Nov 2026',
-    revolutMatched: false
-  }
-]
+export const DEFAULT_DOCUMENTS: CompanyDocument[] = []
 
 export const CASHFLOW_HISTORY: Record<string, CashflowPoint[]> = {
   '3M': [
-    { period: 'Septembre', incomes: 112000, expenses: 74000, net: 38000 },
-    { period: 'Octobre', incomes: 135000, expenses: 86000, net: 49000 },
-    { period: 'Novembre', incomes: 148000, expenses: 82000, net: 66000 }
+    { period: 'Septembre', incomes: 0, expenses: 0, net: 0 },
+    { period: 'Octobre', incomes: 0, expenses: 0, net: 0 },
+    { period: 'Novembre', incomes: 0, expenses: 0, net: 0 }
   ],
   '6M': [
-    { period: 'Juin', incomes: 98000, expenses: 69000, net: 29000 },
-    { period: 'Juillet', incomes: 104000, expenses: 72000, net: 32000 },
-    { period: 'Août', incomes: 85000, expenses: 64000, net: 21000 },
-    { period: 'Septembre', incomes: 112000, expenses: 74000, net: 38000 },
-    { period: 'Octobre', incomes: 135000, expenses: 86000, net: 49000 },
-    { period: 'Novembre', incomes: 148000, expenses: 82000, net: 66000 }
+    { period: 'Juin', incomes: 0, expenses: 0, net: 0 },
+    { period: 'Juillet', incomes: 0, expenses: 0, net: 0 },
+    { period: 'Août', incomes: 0, expenses: 0, net: 0 },
+    { period: 'Septembre', incomes: 0, expenses: 0, net: 0 },
+    { period: 'Octobre', incomes: 0, expenses: 0, net: 0 },
+    { period: 'Novembre', incomes: 0, expenses: 0, net: 0 }
   ],
   '1A': [
-    { period: 'T1', incomes: 290000, expenses: 210000, net: 80000 },
-    { period: 'T2', incomes: 320000, expenses: 225000, net: 95000 },
-    { period: 'T3', incomes: 301000, expenses: 205000, net: 96000 },
-    { period: 'T4 (Est.)', incomes: 385000, expenses: 242000, net: 143000 }
+    { period: 'T1', incomes: 0, expenses: 0, net: 0 },
+    { period: 'T2', incomes: 0, expenses: 0, net: 0 },
+    { period: 'T3', incomes: 0, expenses: 0, net: 0 },
+    { period: 'T4 (Est.)', incomes: 0, expenses: 0, net: 0 }
   ]
 }
 
