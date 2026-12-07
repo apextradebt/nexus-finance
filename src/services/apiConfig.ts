@@ -36,7 +36,7 @@ export const DEFAULT_API_BASE_URL = (() => {
   try {
     return normalizeApiBaseUrl(RAW_DEFAULT_URL)
   } catch {
-    return 'http://localhost:3001/api'
+    return 'https://nexus-tom.duckdns.org/api'
   }
 })()
 
