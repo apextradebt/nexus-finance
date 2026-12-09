@@ -3,7 +3,12 @@
   "private": true,
   "version": "0.2.0",
   "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "pnpm": ">=10.0.0"
+  },
   "scripts": {
+    "preinstall": "node -e \"const ua=process.env.npm_config_user_agent||'';const ep=process.env.npm_execpath||'';if(!/pnpm/.test(ua)&&!/pnpm/.test(ep)){console.error('\\n\\x1b[31mErreur : utilisez uniquement pnpm dans FrontEnd (ex: pnpm install).\\x1b[0m\\n');process.exit(1)}\"",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
