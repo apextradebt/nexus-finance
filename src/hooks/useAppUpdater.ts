@@ -43,6 +43,22 @@ function detectTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 }
 
+function isWindowsPlatform(): boolean {
+  if (typeof navigator === 'undefined') return false
+  return /Windows/i.test(navigator.userAgent)
+}
+
+function isAutoCheckUpdatesEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem('nexus_finance_settings_v1')
+    if (!raw) return true
+    const parsed = JSON.parse(raw) as { autoCheckUpdates?: unknown }
+    return parsed.autoCheckUpdates !== false
+  } catch {
+    return true
+  }
+}
+
 const AUTO_CHECK_DELAY_MS = 2500
 const PERIODIC_CHECK_INTERVAL_MS = 30 * 60 * 1000
 
@@ -93,6 +109,11 @@ export function useAppUpdater(): UseAppUpdaterReturn {
       }
 
       try {
+        if (pendingUpdateRef.current) {
+          await pendingUpdateRef.current.close().catch(() => {})
+          pendingUpdateRef.current = null
+        }
+
         const { check } = await import('@tauri-apps/plugin-updater')
         const update = await check()
 
@@ -148,28 +169,39 @@ export function useAppUpdater(): UseAppUpdaterReturn {
 
     let downloadedBytes = 0
     let totalBytes = 0
+    const isWindows = isWindowsPlatform()
 
     try {
-      await update.downloadAndInstall((event) => {
-        if (event.event === 'Started') {
-          totalBytes = event.data.contentLength ?? 0
-          downloadedBytes = 0
-          setProgress(0)
-        } else if (event.event === 'Progress') {
-          downloadedBytes += event.data.chunkLength
-          if (totalBytes > 0) {
-            const percent = Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
-            setProgress(percent)
+      await update.downloadAndInstall(
+        (event) => {
+          if (event.event === 'Started') {
+            totalBytes = event.data.contentLength ?? 0
+            downloadedBytes = 0
+            setProgress(0)
+          } else if (event.event === 'Progress') {
+            downloadedBytes += event.data.chunkLength
+            if (totalBytes > 0) {
+              const percent = Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
+              setProgress(percent)
+            }
+          } else if (event.event === 'Finished') {
+            setProgress(100)
+            setStatus('installing')
           }
-        } else if (event.event === 'Finished') {
-          setProgress(100)
-          setStatus('installing')
-        }
-      })
+        },
+        isWindows ? { restartAfterInstall: true } : undefined,
+      )
 
+      pendingUpdateRef.current = null
       setStatus('installing')
-      const { relaunch } = await import('@tauri-apps/plugin-process')
-      await relaunch()
+
+      // Sous Windows, downloadAndInstall lance l'installateur (NSIS/MSI) et quitte
+      // l'application automatiquement pour libérer le binaire. Appeler relaunch() ici
+      // relancerait l'ancien .exe avant la fin de l'installation et bloquerait le remplacement.
+      if (!isWindows) {
+        const { relaunch } = await import('@tauri-apps/plugin-process')
+        await relaunch()
+      }
     } catch (err) {
       const message = formatUpdaterError(err, "Échec du téléchargement ou de l'installation.")
       setError(message)
@@ -191,17 +223,25 @@ export function useAppUpdater(): UseAppUpdaterReturn {
     if (!isDesktop) return
 
     const startupTimer = window.setTimeout(() => {
-      void checkForUpdates({ manual: false })
+      if (isAutoCheckUpdatesEnabled()) {
+        void checkForUpdates({ manual: false })
+      }
     }, AUTO_CHECK_DELAY_MS)
 
     const periodicTimer = window.setInterval(() => {
-      void checkForUpdates({ manual: false })
+      if (isAutoCheckUpdatesEnabled()) {
+        void checkForUpdates({ manual: false })
+      }
     }, PERIODIC_CHECK_INTERVAL_MS)
 
     return () => {
       window.clearTimeout(startupTimer)
       window.clearInterval(periodicTimer)
       clearHideTimer()
+      if (pendingUpdateRef.current) {
+        void pendingUpdateRef.current.close().catch(() => {})
+        pendingUpdateRef.current = null
+      }
     }
   }, [checkForUpdates, clearHideTimer, isDesktop])
 

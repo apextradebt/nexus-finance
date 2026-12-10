@@ -50,7 +50,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 }
 
 const SETTINGS_STORAGE_KEY = 'nexus_finance_settings_v1'
-export const APP_VERSION = '0.2.0'
+export const APP_VERSION = '1.3.0'
 
 function loadSettings(): AppSettings {
   try {
@@ -82,6 +82,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const isDark = theme === 'dark'
   const [settings, setSettings] = useState<AppSettings>(loadSettings)
   const [savedNotice, setSavedNotice] = useState(false)
+
+  const [themeAwareVersion, setThemeAwareVersion] = useState<string>(APP_VERSION)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return
+    import('@tauri-apps/api/app')
+      .then(({ getVersion }) => getVersion())
+      .then((ver) => {
+        if (ver) setThemeAwareVersion(ver)
+      })
+      .catch(() => {})
+  }, [])
 
   const { refreshProjects, apiError: roadmapApiError } = useRoadmap()
   const { refreshCompanies, apiError: companyApiError } = useCompany()
@@ -459,7 +471,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <p className="text-xs font-medium uppercase tracking-wider text-emerald-500">
                     Version installée
                   </p>
-                  <p className="mt-0.5 text-lg font-bold">Nexus Finance v{APP_VERSION}</p>
+                  <p className="mt-0.5 text-lg font-bold">Nexus Finance v{themeAwareVersion}</p>
                 </div>
 
                 {updateStatus === 'available' ? (

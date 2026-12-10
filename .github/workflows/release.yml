@@ -101,4 +101,5 @@ jobs:
           releaseBody: 'Nouvelle version disponible. Les mises à jour automatiques sont prises en charge.'
           releaseDraft: false
           prerelease: false
+          updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
