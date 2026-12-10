@@ -57,7 +57,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex flex-col flex-1 min-w-[260px] max-w-[320px] rounded-3xl p-3.5 transition-all duration-200 border ${isDragOver
+      className={`flex flex-col flex-1 min-w-[260px] h-full max-w-[320px] rounded-3xl p-3.5 transition-all duration-200 border ${isDragOver
         ? isDark
           ? 'bg-slate-800/80 border-indigo-500 ring-2 ring-indigo-500/40 shadow-xl'
           : 'bg-indigo-50/50 border-indigo-300 ring-2 ring-indigo-400/30 shadow-xl'
@@ -101,7 +101,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       </div>
 
       {/* Task List container */}
-      <div className="flex-1 space-y-2.5 overflow-y-auto max-h-[calc(100vh-340px)] pr-1 custom-scrollbar">
+      <div className="flex-1 min-h-0 space-y-2.5 overflow-y-auto max-h-[calc(100vh-390px)] pr-1 custom-scrollbar">
         {tasks.map((task) => (
           <TaskCard
             key={task.id}
