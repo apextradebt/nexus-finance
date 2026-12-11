@@ -10,6 +10,8 @@ export const EntityIdentityBanner: React.FC<EntityIdentityBannerProps> = ({ them
   const { activeEntity } = useCompany()
   const isDark = theme === 'dark'
 
+  if (!activeEntity) return null
+
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(val)
   }

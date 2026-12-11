@@ -19,7 +19,7 @@ export const AddRuleModal: React.FC<AddRuleModalProps> = ({ theme = 'light' }) =
 
   const isDark = theme === 'dark'
 
-  if (!isNewRuleModalOpen) return null
+  if (!isNewRuleModalOpen || !activeEntity) return null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

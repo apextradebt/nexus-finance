@@ -24,7 +24,6 @@ import type {
 import {
   CompanyService,
   CASHFLOW_HISTORY,
-  DEFAULT_ENTITIES,
 } from '../services/companyService'
 import {
   companyApi,
@@ -229,7 +228,7 @@ interface CompanyContextType {
 
   // Entities
   entities: CompanyEntity[]
-  activeEntity: CompanyEntity
+  activeEntity: CompanyEntity | null
   setActiveEntityId: (id: string) => void
   createEntity: (
     name: string,
@@ -338,18 +337,14 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
     'général'
   )
 
-  const [entities, setEntities] = useState<CompanyEntity[]>(() =>
-    CompanyService.getEntities()
-  )
+  // Initialisation API-first : aucune donnée mockée au démarrage,
+  // les valeurs réelles sont chargées depuis l'API Nextcloud dès l'ouverture.
+  const [entities, setEntities] = useState<CompanyEntity[]>([])
   const [activeEntityId, setActiveEntityIdState] = useState<string>(() =>
     CompanyService.getActiveEntityId()
   )
-  const [transactions, setTransactions] = useState<RevolutTransaction[]>(() =>
-    CompanyService.getTransactions()
-  )
-  const [rules, setRules] = useState<CompanyRule[]>(() =>
-    CompanyService.getRules()
-  )
+  const [transactions, setTransactions] = useState<RevolutTransaction[]>([])
+  const [rules, setRules] = useState<CompanyRule[]>([])
   const [documentsByEntity, setDocumentsByEntity] = useState<
     Record<string, CompanyDocument[]>
   >({})
@@ -359,12 +354,8 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
   >('3M')
   const [simulationAmount, setSimulationAmountState] = useState<number>(100000)
 
-  const [arborescenceNodes, setArborescenceNodes] = useState<ArborescenceNode[]>(
-    () => buildDefaultArborescenceNodes(DEFAULT_ENTITIES, 100000)
-  )
-  const [arborescenceEdges, setArborescenceEdges] = useState<ArborescenceEdge[]>(
-    () => buildDefaultArborescenceEdges(DEFAULT_ENTITIES)
-  )
+  const [arborescenceNodes, setArborescenceNodes] = useState<ArborescenceNode[]>([])
+  const [arborescenceEdges, setArborescenceEdges] = useState<ArborescenceEdge[]>([])
   const [arborescenceVersion, setArborescenceVersion] = useState(0)
   const [isSavingArborescence, setIsSavingArborescence] = useState(false)
   const [lastSavedArborescenceAt, setLastSavedArborescenceAt] = useState<
@@ -448,10 +439,10 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
         : null
       const mappedEntities = allowedSet
         ? allMappedEntities.filter(
-            (e) =>
-              allowedSet.has(e.id.toLowerCase()) ||
-              allowedSet.has(e.name.toLowerCase()),
-          )
+          (e) =>
+            allowedSet.has(e.id.toLowerCase()) ||
+            allowedSet.has(e.name.toLowerCase()),
+        )
         : allMappedEntities
 
       const allowedIds = new Set(mappedEntities.map((e) => e.id))
@@ -469,20 +460,32 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
         mappedEntities.some((e) => e.id === curr)
           ? curr
           : (mappedEntities.find((e) => e.id === 'ent-sas-info') ??
-              mappedEntities[0])?.id ?? ''
+            mappedEntities[0])?.id ?? ''
       )
 
       if (apiArbo) {
         const simAmt = apiArbo.simulationAmount ?? 100000
+        const hasRemoteNodes = Array.isArray(apiArbo.nodes) && apiArbo.nodes.length > 0
+        const resolvedNodes = hasRemoteNodes
+          ? apiArbo.nodes
+          : mappedEntities.length > 0
+            ? buildDefaultArborescenceNodes(mappedEntities, simAmt)
+            : []
+        const resolvedEdges = hasRemoteNodes
+          ? apiArbo.edges
+          : mappedEntities.length > 0
+            ? buildDefaultArborescenceEdges(mappedEntities)
+            : []
+
         setSimulationAmountState(simAmt)
-        setArborescenceNodes(apiArbo.nodes)
-        setArborescenceEdges(apiArbo.edges)
+        setArborescenceNodes(resolvedNodes)
+        setArborescenceEdges(resolvedEdges)
         setLastSavedArborescenceAt(apiArbo.updatedAt ?? null)
         const modele = normaliserModele(apiArbo.flowModel)
         setFlowModelState(modele)
         latestArboRef.current = {
-          nodes: apiArbo.nodes,
-          edges: apiArbo.edges,
+          nodes: resolvedNodes,
+          edges: resolvedEdges,
           simulationAmount: simAmt,
           flowModel: modele,
         }
@@ -490,6 +493,16 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
         setArborescenceVersion((v) => v + 1)
       }
     } catch (err) {
+      // Repli sur le cache localStorage uniquement si l'API est injoignable
+      const cachedEntities = CompanyService.getEntities()
+      if (cachedEntities.length > 0) {
+        setEntities(cachedEntities)
+        setRules(CompanyService.getRules())
+        setTransactions(CompanyService.getTransactions())
+        setActiveEntityIdState((curr) =>
+          cachedEntities.some((e) => e.id === curr) ? curr : cachedEntities[0].id
+        )
+      }
       const msg = getErrorMessage(
         err,
         'Impossible de synchroniser les entreprises avec Nextcloud'
@@ -512,7 +525,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
     () =>
       entities.find((e) => e.id === activeEntityId) ||
       entities[0] ||
-      DEFAULT_ENTITIES[0],
+      null,
     [entities, activeEntityId]
   )
 
@@ -545,13 +558,13 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [activeEntity?.id, isLoadingCompanies, apiError, refreshFiles])
 
   const activeEntityTransactions = useMemo(
-    () => transactions.filter((t) => t.entityId === activeEntity.id),
-    [transactions, activeEntity.id]
+    () => (activeEntity ? transactions.filter((t) => t.entityId === activeEntity.id) : []),
+    [transactions, activeEntity]
   )
 
   const activeEntityRules = useMemo(
-    () => rules.filter((r) => r.entityId === activeEntity.id),
-    [rules, activeEntity.id]
+    () => (activeEntity ? rules.filter((r) => r.entityId === activeEntity.id) : []),
+    [rules, activeEntity]
   )
 
   const documents = useMemo(
@@ -560,8 +573,8 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
   )
 
   const activeEntityDocuments = useMemo(
-    () => documentsByEntity[activeEntity.id] ?? [],
-    [documentsByEntity, activeEntity.id]
+    () => (activeEntity ? documentsByEntity[activeEntity.id] ?? [] : []),
+    [documentsByEntity, activeEntity]
   )
 
   const cashflowPoints = useMemo(
@@ -816,6 +829,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       value: string,
       description: string = ''
     ): Promise<CompanyRule | null> => {
+      if (!activeEntity?.id) return null
       try {
         const created = await companyApi.addRule(activeEntity.id, {
           title,
@@ -836,7 +850,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
         return null
       }
     },
-    [activeEntity.id, pushToast]
+    [activeEntity?.id, pushToast]
   )
 
   const toggleRule = useCallback(

@@ -454,8 +454,8 @@ const CompanySchemaNetworkInner: React.FC<CompanySchemaNetworkViewProps> = ({
   const [edgeAnimated, setEdgeAnimated] = useState(true)
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const activeEntityIdRef = useRef(activeEntity.id)
-  activeEntityIdRef.current = activeEntity.id
+  const activeEntityIdRef = useRef(activeEntity?.id ?? '')
+  activeEntityIdRef.current = activeEntity?.id ?? ''
 
   const openEditNodeModal = useCallback(
     (node: ArborescenceNode | SchemaNodeType) => {
@@ -568,6 +568,7 @@ const CompanySchemaNetworkInner: React.FC<CompanySchemaNetworkViewProps> = ({
 
   // Charger le schéma unique à l'entreprise sélectionnée à chaque changement d'entreprise
   useEffect(() => {
+    if (!activeEntity) return
     let cancelled = false
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current)
@@ -606,7 +607,7 @@ const CompanySchemaNetworkInner: React.FC<CompanySchemaNetworkViewProps> = ({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeEntity.id])
+  }, [activeEntity?.id])
 
   // Mettre à jour le thème sans perdre les positions
   useEffect(() => {
@@ -871,6 +872,7 @@ const CompanySchemaNetworkInner: React.FC<CompanySchemaNetworkViewProps> = ({
   }
 
   const handleResetSchema = () => {
+    if (!activeEntity) return
     const starter = buildStarterSchema(activeEntity)
     const nextNodes = hydrateNodes(starter.nodes)
     const nextEdges = hydrateEdges(starter.edges)
@@ -878,6 +880,8 @@ const CompanySchemaNetworkInner: React.FC<CompanySchemaNetworkViewProps> = ({
     setEdges(nextEdges)
     persistSchema(nextNodes, nextEdges, true)
   }
+
+  if (!activeEntity) return null
 
   const containerClass = isExpanded
     ? 'fixed inset-4 z-50 flex flex-col rounded-3xl overflow-hidden border shadow-2xl'
