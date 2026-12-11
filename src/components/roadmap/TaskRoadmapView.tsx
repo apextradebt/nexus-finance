@@ -96,12 +96,19 @@ export const TaskRoadmapView: React.FC<TaskRoadmapViewProps> = ({
     setEditingTask(task)
   }
 
-  const handleDropTask = (taskId: string, targetColId: TimelineColumnId) => {
-    void moveTask(taskId, targetColId)
+  const handleDropTask = (
+    taskId: string,
+    targetColId: TimelineColumnId,
+    targetStackId?: number
+  ) => {
+    void moveTask(taskId, targetColId, undefined, targetStackId)
   }
 
-  const handleQuickAddTask = async (colId: TimelineColumnId) => {
-    const newTask = await createTask('Nouvelle tâche', colId)
+  const handleQuickAddTask = async (
+    colId: TimelineColumnId,
+    stackId?: number
+  ) => {
+    const newTask = await createTask('Nouvelle tâche', colId, '', '', [], [], stackId)
     if (newTask) {
       setEditingTask(newTask)
     }
@@ -265,20 +272,27 @@ export const TaskRoadmapView: React.FC<TaskRoadmapViewProps> = ({
         <div className="flex gap-4 min-w-[1300px] h-full items-start">
           {columns.map((col) => {
             const colTasks = filteredTasks
-              .filter((t) => t.columnId === col.id)
+              .filter((t) =>
+                col.stackId > 0 && t.stackId
+                  ? t.stackId === col.stackId
+                  : t.columnId === col.id
+              )
               .sort((a, b) => a.order - b.order)
 
             return (
               <TaskColumn
                 key={`${col.id}-${col.stackId}`}
                 id={col.id}
+                stackId={col.stackId}
                 title={col.title}
                 tasks={colTasks}
                 tags={tags}
                 teamMembers={teamMembers}
                 onTaskClick={handleTaskClick}
                 onDropTask={handleDropTask}
-                onQuickAddTask={(colId) => void handleQuickAddTask(colId)}
+                onQuickAddTask={(colId, stackId) =>
+                  void handleQuickAddTask(colId, stackId)
+                }
                 theme={theme}
               />
             )

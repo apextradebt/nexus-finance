@@ -1,8 +1,16 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, CheckCircle2 } from 'lucide-react'
 import { useRoadmap } from '../../../context/RoadmapContext'
 import type { TimelineColumnId } from '../../../types/roadmap'
+
+const FALLBACK_OPTIONS: Array<{ key: string; id: TimelineColumnId; stackId: number; title: string }> = [
+  { key: 'unplanned', id: 'unplanned', stackId: 0, title: 'À planifier' },
+  { key: 'this_week', id: 'this_week', stackId: 0, title: 'Cette semaine' },
+  { key: 'next_week', id: 'next_week', stackId: 0, title: 'Semaine prochaine' },
+  { key: 'this_month', id: 'this_month', stackId: 0, title: 'Ce mois-ci' },
+  { key: 'done', id: 'done', stackId: 0, title: 'Terminé' },
+]
 
 interface NewTaskModalProps {
   theme?: 'light' | 'dark'
@@ -11,11 +19,26 @@ interface NewTaskModalProps {
 export const NewTaskModal: React.FC<NewTaskModalProps> = ({
   theme = 'light',
 }) => {
-  const { isNewTaskModalOpen, setIsNewTaskModalOpen, createTask, setEditingTask } =
-    useRoadmap()
+  const {
+    isNewTaskModalOpen,
+    setIsNewTaskModalOpen,
+    columns,
+    createTask,
+    setEditingTask,
+  } = useRoadmap()
+
+  const columnOptions = useMemo(() => {
+    if (columns.length === 0) return FALLBACK_OPTIONS
+    return columns.map((col) => ({
+      key: col.stackId > 0 ? String(col.stackId) : col.id,
+      id: col.id,
+      stackId: col.stackId,
+      title: col.title,
+    }))
+  }, [columns])
 
   const [title, setTitle] = useState('')
-  const [columnId, setColumnId] = useState<TimelineColumnId>('this_week')
+  const [selectedKey, setSelectedKey] = useState<string>('')
   const [dueDate, setDueDate] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -23,11 +46,22 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({
 
   if (!isNewTaskModalOpen) return null
 
+  const activeOption =
+    columnOptions.find((o) => o.key === selectedKey) ?? columnOptions[0]
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || isSubmitting) return
+    if (!title.trim() || isSubmitting || !activeOption) return
     setIsSubmitting(true)
-    const created = await createTask(title.trim(), columnId, '', dueDate)
+    const created = await createTask(
+      title.trim(),
+      activeOption.id,
+      '',
+      dueDate,
+      [],
+      [],
+      activeOption.stackId || undefined
+    )
     setIsSubmitting(false)
     if (created) {
       setTitle('')
@@ -90,21 +124,19 @@ export const NewTaskModal: React.FC<NewTaskModalProps> = ({
                   Timeline
                 </label>
                 <select
-                  value={columnId}
-                  onChange={(e) =>
-                    setColumnId(e.target.value as TimelineColumnId)
-                  }
+                  value={activeOption?.key ?? ''}
+                  onChange={(e) => setSelectedKey(e.target.value)}
                   className={`w-full px-3 py-2 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                     isDark
                       ? 'bg-slate-800 border-slate-700 text-white'
                       : 'bg-slate-50 border-slate-200 text-slate-900'
                   }`}
                 >
-                  <option value="unplanned">À planifier</option>
-                  <option value="this_week">Cette semaine</option>
-                  <option value="next_week">Semaine prochaine</option>
-                  <option value="this_month">Ce mois-ci</option>
-                  <option value="done">Terminé</option>
+                  {columnOptions.map((col) => (
+                    <option key={col.key} value={col.key}>
+                      {col.title}
+                    </option>
+                  ))}
                 </select>
               </div>
 

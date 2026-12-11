@@ -76,19 +76,41 @@ function mapStackTitleToColumnId(title: string): TimelineColumnId {
     .trim()
     .toLowerCase()
 
-  if (normalized.includes('planifier') || normalized.includes('unplanned')) {
+  if (
+    normalized.includes('planifier') ||
+    normalized.includes('unplanned') ||
+    normalized.includes('backlog')
+  ) {
     return 'unplanned'
   }
-  if (normalized.includes('cette semaine') || normalized.includes('this week')) {
+  if (
+    normalized.includes('cette semaine') ||
+    normalized.includes('this week') ||
+    normalized.includes('a faire') ||
+    normalized.includes('en cours') ||
+    normalized === 'todo' ||
+    normalized === 'to do' ||
+    normalized === 'doing'
+  ) {
     return 'this_week'
   }
-  if (normalized.includes('semaine prochaine') || normalized.includes('next week')) {
+  if (
+    normalized.includes('semaine prochaine') ||
+    normalized.includes('next week') ||
+    normalized.includes('verifier') ||
+    normalized.includes('reviser') ||
+    normalized.includes('review')
+  ) {
     return 'next_week'
   }
   if (normalized.includes('ce mois') || normalized.includes('this month')) {
     return 'this_month'
   }
-  if (normalized.includes('termine') || normalized.includes('done')) {
+  if (
+    normalized.includes('termine') ||
+    normalized.includes('done') ||
+    normalized.includes('fini')
+  ) {
     return 'done'
   }
   return 'unplanned'
@@ -189,14 +211,16 @@ interface RoadmapContextType {
     description?: string,
     dueDate?: string,
     tagIds?: string[],
-    assigneeIds?: string[]
+    assigneeIds?: string[],
+    targetStackId?: number
   ) => Promise<Task | null>
   updateTask: (task: Task) => Promise<void>
   deleteTask: (taskId: string) => Promise<void>
   moveTask: (
     taskId: string,
     targetColumnId: TimelineColumnId,
-    newIndex?: number
+    newIndex?: number,
+    targetStackId?: number
   ) => Promise<void>
 
   tags: Tag[]
@@ -720,17 +744,22 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
       description: string = '',
       dueDate: string = '',
       tagIds: string[] = [],
-      assigneeIds: string[] = []
+      assigneeIds: string[] = [],
+      targetStackId?: number
     ): Promise<Task | null> => {
       if (!activeProject) return null
-      const stackId = resolveStackId(columnId)
+      const stackId = targetStackId || resolveStackId(columnId)
       if (!stackId) {
         pushToast('error', 'Colonne timeline introuvable sur ce tableau Deck')
         return null
       }
+      const matchedColumn = columns.find((c) => c.stackId === stackId)
+      const resolvedColumnId = matchedColumn?.id ?? columnId
 
       const colTasks = tasks.filter(
-        (t) => t.projectId === activeProject.id && t.columnId === columnId
+        (t) =>
+          t.projectId === activeProject.id &&
+          (stackId > 0 && t.stackId ? t.stackId === stackId : t.columnId === resolvedColumnId)
       )
 
       try {
@@ -744,13 +773,14 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
           tagIds: tagIds.length ? tagIds.map(Number).filter(Boolean) : undefined,
         })
 
+        const finalStackId = created.stackId || stackId
         const mapped: Task = {
           id: String(created.id),
           projectId: activeProject.id,
-          stackId: created.stackId || stackId,
+          stackId: finalStackId,
           title: created.title,
           description: created.description || '',
-          columnId,
+          columnId: resolvedColumnId,
           tagIds: (created.tags ?? []).map((t) => String(t.id)),
           dueDate: formatShortDate(created.duedate) || dueDate,
           dueDateIso: created.duedate,
@@ -769,18 +799,26 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         return null
       }
     },
-    [activeProject, pushToast, resolveStackId, tasks]
+    [activeProject, columns, pushToast, resolveStackId, tasks]
   )
 
   const moveTask = useCallback(
     async (
       taskId: string,
       targetColumnId: TimelineColumnId,
-      newIndex?: number
+      newIndex?: number,
+      explicitTargetStackId?: number
     ) => {
       if (!activeProject) return
-      const targetStackId = resolveStackId(targetColumnId)
+      const targetStackId = explicitTargetStackId || resolveStackId(targetColumnId)
       if (!targetStackId) return
+      const matchedColumn = columns.find((c) => c.stackId === targetStackId)
+      const resolvedColumnId = matchedColumn?.id ?? targetColumnId
+
+      const isSameTargetColumn = (t: Task) =>
+        targetStackId > 0 && t.stackId
+          ? t.stackId === targetStackId
+          : t.columnId === resolvedColumnId
 
       const snapshot = tasks
       const movingTask = snapshot.find((t) => t.id === taskId)
@@ -791,7 +829,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         .filter(
           (t) =>
             t.projectId === movingTask.projectId &&
-            t.columnId === targetColumnId
+            isSameTargetColumn(t)
         )
         .sort((a, b) => a.order - b.order)
 
@@ -800,7 +838,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const optimisticMoved: Task = {
         ...movingTask,
-        columnId: targetColumnId,
+        columnId: resolvedColumnId,
         stackId: targetStackId,
         order: computedOrder,
       }
@@ -816,7 +854,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         (t) =>
           !(
             t.projectId === movingTask.projectId &&
-            t.columnId === targetColumnId
+            isSameTargetColumn(t)
           )
       )
 
@@ -840,19 +878,23 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         isMutatingBoardRef.current = false
       }
     },
-    [activeProject, pushToast, resolveStackId, tasks]
+    [activeProject, columns, pushToast, resolveStackId, tasks]
   )
 
   const updateTask = useCallback(
     async (updated: Task) => {
       if (!activeProject) return
       const previous = tasks.find((t) => t.id === updated.id)
-      const targetStackId = resolveStackId(updated.columnId)
+      const targetStackId = updated.stackId || resolveStackId(updated.columnId)
+      const matchedColumn = columns.find((c) => c.stackId === targetStackId)
+      const resolvedColumnId = matchedColumn?.id ?? updated.columnId
 
       isMutatingBoardRef.current = true
       setTasks((prev) =>
         prev.map((t) =>
-          t.id === updated.id ? { ...updated, stackId: targetStackId } : t
+          t.id === updated.id
+            ? { ...updated, columnId: resolvedColumnId, stackId: targetStackId }
+            : t
         )
       )
 
@@ -877,7 +919,13 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
           subtasks: updated.subtasks ?? [],
         })
 
-        if (previous && previous.columnId !== updated.columnId && targetStackId) {
+        const stackChanged =
+          previous &&
+          targetStackId > 0 &&
+          ((previous.stackId && previous.stackId !== targetStackId) ||
+            previous.columnId !== resolvedColumnId)
+
+        if (stackChanged) {
           await roadmapApi.moveTask(activeProject.id, updated.id, {
             targetStackId,
             newOrder: updated.order,
@@ -889,6 +937,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
             t.id === updated.id
               ? {
                 ...updated,
+                columnId: resolvedColumnId,
                 stackId: targetStackId || saved.stackId,
                 dueDate: formatShortDate(saved.duedate) || updated.dueDate,
                 dueDateIso: saved.duedate,
@@ -913,7 +962,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         isMutatingBoardRef.current = false
       }
     },
-    [activeProject, pushToast, resolveStackId, tasks]
+    [activeProject, columns, pushToast, resolveStackId, tasks]
   )
 
   const deleteTask = useCallback(

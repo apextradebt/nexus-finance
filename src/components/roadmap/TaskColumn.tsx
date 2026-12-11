@@ -5,18 +5,20 @@ import { TaskCard } from './TaskCard'
 
 interface TaskColumnProps {
   id: TimelineColumnId
+  stackId?: number
   title: string
   tasks: Task[]
   tags: Tag[]
   teamMembers: TeamMember[]
   onTaskClick: (task: Task) => void
-  onDropTask: (taskId: string, targetColId: TimelineColumnId) => void
-  onQuickAddTask: (colId: TimelineColumnId) => void
+  onDropTask: (taskId: string, targetColId: TimelineColumnId, targetStackId?: number) => void
+  onQuickAddTask: (colId: TimelineColumnId, stackId?: number) => void
   theme?: 'light' | 'dark'
 }
 
 export const TaskColumn: React.FC<TaskColumnProps> = ({
   id,
+  stackId,
   title,
   tasks,
   tags,
@@ -43,7 +45,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
     setIsDragOver(false)
     const taskId = e.dataTransfer.getData('text/plain')
     if (taskId) {
-      onDropTask(taskId, id)
+      onDropTask(taskId, id, stackId)
     }
   }
 
@@ -92,7 +94,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
         {/* Quick add button */}
         <button
           type="button"
-          onClick={() => onQuickAddTask(id)}
+          onClick={() => onQuickAddTask(id, stackId)}
           title={`Ajouter dans "${title}"`}
           className="p-1 rounded-full text-slate-400 hover:text-[#111827] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
@@ -131,7 +133,7 @@ export const TaskColumn: React.FC<TaskColumnProps> = ({
       {/* Bottom quick add button */}
       <button
         type="button"
-        onClick={() => onQuickAddTask(id)}
+        onClick={() => onQuickAddTask(id, stackId)}
         className={`w-full mt-3 py-2 px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${isDark
           ? 'text-slate-400 hover:text-white hover:bg-slate-800/60'
           : 'text-slate-500 hover:text-[#111827] hover:bg-slate-100/80'

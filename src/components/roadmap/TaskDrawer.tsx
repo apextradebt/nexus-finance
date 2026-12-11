@@ -4,6 +4,7 @@ import { X, Trash2, Calendar, Clock, AlertTriangle } from 'lucide-react'
 import type {
   Task,
   TimelineColumnId,
+  RoadmapColumnMeta,
   Tag,
   TeamMember,
   PastelColor,
@@ -28,6 +29,7 @@ import {
 interface TaskDrawerProps {
   task: Task | null
   project?: Project | null
+  columns?: RoadmapColumnMeta[]
   allProjectTasks?: Task[]
   isOpen: boolean
   onClose: () => void
@@ -52,6 +54,7 @@ const COLUMNS: { id: TimelineColumnId; label: string }[] = [
 export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   task,
   project = null,
+  columns = [],
   allProjectTasks = [],
   isOpen,
   onClose,
@@ -70,6 +73,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   const [title, setTitle] = useState(task?.title || '')
   const [description, setDescription] = useState(task?.description || '')
   const [columnId, setColumnId] = useState<TimelineColumnId>(task?.columnId || 'unplanned')
+  const [stackId, setStackId] = useState<number | undefined>(task?.stackId)
   const [startDate, setStartDate] = useState(task?.startDate || '')
   const [endDate, setEndDate] = useState(
     task?.endDate || (task?.dueDateIso ? task.dueDateIso.slice(0, 10) : ''),
@@ -97,6 +101,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
     setTitle(task.title)
     setDescription(task.description || '')
     setColumnId(task.columnId)
+    setStackId(task.stackId)
     setStartDate(task.startDate || '')
     setEndDate(task.endDate || (task.dueDateIso ? task.dueDateIso.slice(0, 10) : ''))
     setEstimatedHours(task.estimatedHours !== undefined ? String(task.estimatedHours) : '')
@@ -181,6 +186,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       title: title.trim(),
       description: description.trim(),
       columnId,
+      stackId,
       startDate: startDate || undefined,
       endDate: effectiveEnd,
       estimatedHours: validEstimatedHours,
@@ -301,15 +307,46 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                   Statut / Colonne
                 </label>
                 <select
-                  value={columnId}
-                  onChange={(e) => setColumnId(e.target.value as TimelineColumnId)}
+                  value={
+                    columns.length > 0
+                      ? String(
+                          stackId ||
+                            columns.find((c) => c.id === columnId)?.stackId ||
+                            columns[0]?.stackId ||
+                            columnId,
+                        )
+                      : columnId
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value
+                    const matched = columns.find(
+                      (c) =>
+                        (c.stackId > 0 ? String(c.stackId) : c.id) === val,
+                    )
+                    if (matched) {
+                      setColumnId(matched.id)
+                      setStackId(matched.stackId || undefined)
+                    } else {
+                      setColumnId(val as TimelineColumnId)
+                      setStackId(undefined)
+                    }
+                  }}
                   className={`${inputCls} cursor-pointer`}
                 >
-                  {COLUMNS.map((col) => (
-                    <option key={col.id} value={col.id}>
-                      {col.label}
-                    </option>
-                  ))}
+                  {columns.length > 0
+                    ? columns.map((col) => {
+                        const val = col.stackId > 0 ? String(col.stackId) : col.id
+                        return (
+                          <option key={val} value={val}>
+                            {col.title}
+                          </option>
+                        )
+                      })
+                    : COLUMNS.map((col) => (
+                        <option key={col.id} value={col.id}>
+                          {col.label}
+                        </option>
+                      ))}
                 </select>
               </div>
             </div>

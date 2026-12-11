@@ -29,6 +29,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
   const {
     activeTab,
     activeProject,
+    columns,
     activeProjectTasks,
     isLoadingProjects,
     apiError,
@@ -223,6 +224,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ theme = 'light' }) => 
       <TaskDrawer
         task={editingTask}
         project={activeProject}
+        columns={columns}
         allProjectTasks={activeProjectTasks}
         isOpen={Boolean(editingTask)}
         onClose={() => setEditingTask(null)}
