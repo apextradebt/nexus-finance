@@ -1,0 +1,5 @@
+allowBuilds:
+  core-js: false
+overrides:
+  '@tauri-apps/api': ~2.12.5
+
