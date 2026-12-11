@@ -13,8 +13,8 @@ dist-ssr
 *.local
 .env
 
-./pnpm-workspace.yaml
-./pnpm-lock.yaml
+pnpm-workspace.yaml
+pnpm-lock.yaml
 
 # Editor directories and files
 .vscode/*
