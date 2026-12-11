@@ -78,6 +78,46 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   return response
 }
 
+export interface ApiUploadResult {
+  status: number
+  responseText: string
+}
+
+/** Envoie un FormData via XHR avec suivi de progression et jeton de session ; une réponse 401 ferme la session. */
+export function apiUploadFormData(
+  url: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<ApiUploadResult> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url)
+
+    const headers = authHeaders()
+    for (const [key, value] of Object.entries(headers)) {
+      xhr.setRequestHeader(key, value)
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        const pct = Math.min(99, Math.round((event.loaded / event.total) * 100))
+        onProgress(pct)
+      }
+    }
+
+    xhr.onload = () => {
+      if (xhr.status === 401 && getSession()) deconnecter()
+      resolve({ status: xhr.status, responseText: xhr.responseText })
+    }
+
+    xhr.onerror = () => {
+      reject(new Error("Erreur réseau lors de l'envoi des fichiers vers le serveur."))
+    }
+
+    xhr.send(formData)
+  })
+}
+
 export class ConnexionError extends Error {}
 
 export async function connecter(identifiant: string, motDePasse: string): Promise<UtilisateurConnecte> {

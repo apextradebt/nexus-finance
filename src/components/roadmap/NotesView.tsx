@@ -100,11 +100,10 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
 
   return (
     <div
-      className={`flex-1 rounded-3xl p-6 transition-all duration-300 backdrop-blur-md flex flex-col lg:flex-row gap-6 border ${
-        isDark
-          ? 'bg-slate-900/85 border-slate-700/60 shadow-[0_8px_32px_rgba(0,0,0,0.5)]'
-          : 'bg-white/95 border-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.04)]'
-      }`}
+      className={`flex-1 rounded-3xl p-6 transition-all duration-300 backdrop-blur-md flex flex-col lg:flex-row gap-6 border ${isDark
+        ? 'bg-slate-900/85 border-slate-700/60 shadow-[0_8px_32px_rgba(0,0,0,0.5)]'
+        : 'bg-white/95 border-slate-100 shadow-[0_4px_24px_rgba(0,0,0,0.04)]'
+        }`}
     >
       {/* Left Sidebar: Notes list */}
       <div className="w-full lg:w-72 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-100 dark:border-slate-800 pr-0 lg:pr-6">
@@ -135,15 +134,14 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
                   key={note.id}
                   type="button"
                   onClick={() => setSelectedNoteId(note.id)}
-                  className={`w-full text-left p-3 rounded-2xl transition-all cursor-pointer ${
-                    isSelected
-                      ? isDark
-                        ? 'bg-slate-800 text-white font-medium border border-slate-700'
-                        : 'bg-indigo-50/80 text-indigo-950 font-semibold border border-indigo-100 shadow-xs'
-                      : isDark
+                  className={`w-full text-left p-3 rounded-2xl transition-all cursor-pointer ${isSelected
+                    ? isDark
+                      ? 'bg-slate-800 text-white font-medium border border-slate-700'
+                      : 'bg-indigo-50/80 text-indigo-950 font-semibold border border-indigo-100 shadow-xs'
+                    : isDark
                       ? 'text-slate-400 hover:text-white hover:bg-slate-800/40'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <p className="text-xs font-semibold truncate">{note.title}</p>
                   <p className="text-[10px] text-slate-400 mt-0.5">{note.updatedAt}</p>
@@ -164,11 +162,10 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
                 type="text"
                 value={currentNote.title}
                 onChange={(e) =>
-                  updateNote({ ...currentNote, title: e.target.value })
+                  updateNote({ ...currentNote, title: e.target.value }, true)
                 }
-                className={`w-full text-base font-bold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none transition-colors ${
-                  isDark ? 'text-white' : 'text-slate-900'
-                }`}
+                className={`w-full text-base font-bold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none transition-colors ${isDark ? 'text-white' : 'text-slate-900'
+                  }`}
               />
               <span className="text-[10px] text-slate-400 inline-flex items-center gap-1.5">
                 <span>
@@ -183,31 +180,28 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
             {/* Toggle editor / preview & Delete */}
             <div className="flex items-center gap-2">
               <div
-                className={`inline-flex items-center p-0.5 rounded-xl border text-[11px] font-medium ${
-                  isDark
-                    ? 'bg-slate-800 border-slate-700'
-                    : 'bg-slate-100 border-slate-200'
-                }`}
+                className={`inline-flex items-center p-0.5 rounded-xl border text-[11px] font-medium ${isDark
+                  ? 'bg-slate-800 border-slate-700'
+                  : 'bg-slate-100 border-slate-200'
+                  }`}
               >
                 <button
                   type="button"
                   onClick={() => setActiveTab('editor')}
-                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                    activeTab === 'editor'
-                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
-                  }`}
+                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${activeTab === 'editor'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                    }`}
                 >
                   Éditeur
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('preview')}
-                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                    activeTab === 'preview'
-                      ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold'
-                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
-                  }`}
+                  className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${activeTab === 'preview'
+                    ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                    }`}
                 >
                   Aperçu
                 </button>
@@ -226,26 +220,27 @@ export const NotesView: React.FC<NotesViewProps> = ({ theme = 'light' }) => {
 
           {/* Note Body */}
           <div className="flex-1 pt-4">
+            <button onClick={() => updateNote({ ...currentNote, content: currentNote.content }, true)}>
+              Enregistrer
+            </button>
             {activeTab === 'editor' ? (
               <textarea
                 value={currentNote.content}
                 onChange={(e) =>
-                  updateNote({ ...currentNote, content: e.target.value })
+                  updateNote({ ...currentNote, content: e.target.value }, false)
                 }
                 placeholder="Rédigez ici en Markdown (# Titres, - Listes, [x] Checklists, ``` code)..."
-                className={`w-full h-[calc(100vh-450px)] p-4 rounded-2xl text-xs font-mono leading-relaxed border focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none ${
-                  isDark
-                    ? 'bg-slate-800/60 border-slate-700 text-slate-100'
-                    : 'bg-slate-50 border-slate-200 text-slate-800'
-                }`}
+                className={`w-full h-[calc(100vh-450px)] p-4 rounded-2xl text-xs font-mono leading-relaxed border focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none ${isDark
+                  ? 'bg-slate-800/60 border-slate-700 text-slate-100'
+                  : 'bg-slate-50 border-slate-200 text-slate-800'
+                  }`}
               />
             ) : (
               <div
-                className={`w-full h-[calc(100vh-450px)] p-5 rounded-2xl border overflow-y-auto ${
-                  isDark
-                    ? 'bg-slate-800/40 border-slate-700 text-slate-200'
-                    : 'bg-white border-slate-100 text-slate-700'
-                }`}
+                className={`w-full h-[calc(100vh-450px)] p-5 rounded-2xl border overflow-y-auto ${isDark
+                  ? 'bg-slate-800/40 border-slate-700 text-slate-200'
+                  : 'bg-white border-slate-100 text-slate-700'
+                  }`}
               >
                 {renderSimpleMarkdown(currentNote.content)}
               </div>

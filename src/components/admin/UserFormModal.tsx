@@ -464,9 +464,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
             {extraCompanies.length > 0 && (
               <div className="mb-2.5 flex flex-wrap gap-1.5">
-                {extraCompanies.map((name) => (
+                {extraCompanies.map((name, idx) => (
                   <span
-                    key={name}
+                    key={`${name}-${idx}`}
                     className="inline-flex items-center gap-1 rounded-full border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1 text-xs font-medium text-indigo-500"
                   >
                     {name}

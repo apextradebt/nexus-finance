@@ -127,21 +127,31 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
   }, [isOpen, project?.companyId])
 
   const selectableMembers: CompanyMember[] = useMemo(() => {
-    if (project?.companyId && companyMembers.length > 0) return companyMembers
-    return teamMembers.map((m) => ({
-      id: m.id,
-      userId: m.id,
-      identifiant: m.id,
-      name: m.name,
-      prenom: m.name.split(' ')[0] || m.name,
-      nom: m.name.split(' ').slice(1).join(' '),
-      role: m.role,
-      email: '',
-      heuresParSemaine: 35,
-      maxTachesParalleles: 3,
-      horairesTravail: '09:00 - 18:00',
-      joursTravail: 5,
-    }))
+    const raw: CompanyMember[] =
+      project?.companyId && companyMembers.length > 0
+        ? companyMembers
+        : teamMembers.map((m) => ({
+            id: m.id,
+            userId: m.id,
+            identifiant: m.id,
+            name: m.name,
+            prenom: m.name.split(' ')[0] || m.name,
+            nom: m.name.split(' ').slice(1).join(' '),
+            role: m.role,
+            email: '',
+            heuresParSemaine: 35,
+            maxTachesParalleles: 3,
+            horairesTravail: '09:00 - 18:00',
+            joursTravail: 5,
+          }))
+
+    const seen = new Set<string>()
+    return raw.filter((m) => {
+      const key = (m.identifiant || m.id).toLowerCase()
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
   }, [companyMembers, project?.companyId, teamMembers])
 
   const durationDays = diffDaysInclusive(startDate, endDate)

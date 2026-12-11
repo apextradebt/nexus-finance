@@ -464,9 +464,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({ theme }) => {
                           Aucune entreprise assignée
                         </span>
                       ) : (
-                        u.entreprises.map((companyId) => (
+                        u.entreprises.map((companyId, idx) => (
                           <span
-                            key={companyId}
+                            key={`${companyId}-${idx}`}
                             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                               isDark
                                 ? 'border-slate-700 bg-slate-800/80 text-slate-200'

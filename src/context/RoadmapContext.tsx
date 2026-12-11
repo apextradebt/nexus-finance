@@ -219,7 +219,7 @@ interface RoadmapContextType {
   notes: ProjectNote[]
   activeProjectNotes: ProjectNote[]
   createNote: (title: string, content: string) => Promise<ProjectNote | null>
-  updateNote: (note: ProjectNote) => void
+  updateNote: (note: ProjectNote, isUpdating: boolean) => void
   deleteNote: (noteId: string) => Promise<void>
 
   // Loading & feedback states
@@ -1102,7 +1102,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
   )
 
   const updateNote = useCallback(
-    (note: ProjectNote) => {
+    async (note: ProjectNote, isUpdating: boolean) => {
       if (!activeProject) return
       setNotes((prev) =>
         prev.map((n) =>
@@ -1110,10 +1110,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         )
       )
 
-      const existingTimer = noteSaveTimersRef.current[note.id]
-      if (existingTimer) clearTimeout(existingTimer)
-
-      noteSaveTimersRef.current[note.id] = setTimeout(async () => {
+      if (isUpdating === true) {
         setIsSavingNote(true)
         try {
           const saved = await roadmapApi.saveProjectNote(
@@ -1136,7 +1133,7 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
         } finally {
           setIsSavingNote(false)
         }
-      }, 600)
+      }
     },
     [activeProject, mapApiNote, pushToast]
   )

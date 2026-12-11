@@ -1,4 +1,4 @@
-import { apiFetch } from './session'
+import { apiFetch, apiUploadFormData } from './session'
 import type { FlowModel } from '../fiscal/types'
 import { getApiBaseUrl } from './apiConfig'
 import type {
@@ -219,7 +219,7 @@ export const companyApi = {
     )
   },
 
-  uploadCompanyFiles(
+  async uploadCompanyFiles(
     companyId: string,
     files: FileList | File[],
     onProgress?: (percent: number) => void
@@ -229,57 +229,45 @@ export const companyApi = {
       formData.append('files', file)
     })
 
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest()
-      xhr.open(
-        'POST',
-        `${getApiBaseUrl()}/companies/${encodeURIComponent(companyId)}/files/upload`
+    let result: { status: number; responseText: string }
+    try {
+      result = await apiUploadFormData(
+        `${getApiBaseUrl()}/companies/${encodeURIComponent(companyId)}/files/upload`,
+        formData,
+        onProgress
       )
+    } catch (err) {
+      throw new CompanyApiError(
+        err instanceof Error
+          ? err.message
+          : "Erreur réseau lors de l'envoi des fichiers vers le serveur.",
+        0
+      )
+    }
 
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && onProgress) {
-          const pct = Math.min(99, Math.round((event.loaded / event.total) * 100))
-          onProgress(pct)
-        }
+    if (result.status >= 200 && result.status < 300) {
+      onProgress?.(100)
+      try {
+        return JSON.parse(result.responseText) as CompanyDocument[]
+      } catch {
+        return []
       }
+    }
 
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          onProgress?.(100)
-          try {
-            resolve(JSON.parse(xhr.responseText) as CompanyDocument[])
-          } catch {
-            resolve([])
-          }
-        } else {
-          let message = `Erreur lors de l'import (${xhr.status})`
-          try {
-            const body = JSON.parse(xhr.responseText) as {
-              message?: string | string[]
-            }
-            if (body?.message) {
-              message = Array.isArray(body.message)
-                ? body.message.join(', ')
-                : body.message
-            }
-          } catch {
-            // keep default message
-          }
-          reject(new CompanyApiError(message, xhr.status))
-        }
+    let message = `Erreur lors de l'import (${result.status})`
+    try {
+      const body = JSON.parse(result.responseText) as {
+        message?: string | string[]
       }
-
-      xhr.onerror = () => {
-        reject(
-          new CompanyApiError(
-            "Erreur réseau lors de l'envoi des fichiers vers le serveur.",
-            0
-          )
-        )
+      if (body?.message) {
+        message = Array.isArray(body.message)
+          ? body.message.join(', ')
+          : body.message
       }
-
-      xhr.send(formData)
-    })
+    } catch {
+      // keep default message
+    }
+    throw new CompanyApiError(message, result.status)
   },
 
   updateCompanyFileMeta(

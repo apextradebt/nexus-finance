@@ -180,8 +180,8 @@ export const TaskSubtasksSection: React.FC<TaskSubtasksSectionProps> = ({
               className={inputCls}
             >
               <option value="">Responsable...</option>
-              {selectableMembers.map((m) => (
-                <option key={m.id} value={m.identifiant}>
+              {selectableMembers.map((m, idx) => (
+                <option key={`${m.id}-${idx}`} value={m.identifiant}>
                   {m.name}
                 </option>
               ))}

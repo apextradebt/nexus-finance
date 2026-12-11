@@ -1,6 +1,6 @@
 import type { ProjectCategory, SubTask, TaskDependency } from '../types/roadmap'
 import type { CompanyMember } from '../types/user'
-import { apiFetch } from './session'
+import { apiFetch, apiUploadFormData } from './session'
 import { getApiBaseUrl } from './apiConfig'
 
 export { getApiBaseUrl }
@@ -421,7 +421,7 @@ export const roadmapApi = {
     return requestJson<ApiProjectFile[]>(`/projects/${projectId}/files`)
   },
 
-  uploadProjectFiles(
+  async uploadProjectFiles(
     projectId: number | string,
     files: FileList | File[],
     onProgress?: (percent: number) => void
@@ -431,52 +431,43 @@ export const roadmapApi = {
       formData.append('files', file)
     })
 
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest()
-      xhr.open('POST', `${getApiBaseUrl()}/projects/${projectId}/files/upload`)
+    let result: { status: number; responseText: string }
+    try {
+      result = await apiUploadFormData(
+        `${getApiBaseUrl()}/projects/${projectId}/files/upload`,
+        formData,
+        onProgress
+      )
+    } catch (err) {
+      throw new RoadmapApiError(
+        err instanceof Error
+          ? err.message
+          : "Erreur réseau lors de l'envoi des fichiers vers le serveur.",
+        0
+      )
+    }
 
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && onProgress) {
-          const pct = Math.min(99, Math.round((event.loaded / event.total) * 100))
-          onProgress(pct)
-        }
+    if (result.status >= 200 && result.status < 300) {
+      onProgress?.(100)
+      try {
+        return JSON.parse(result.responseText) as ApiProjectFile[]
+      } catch {
+        return []
       }
+    }
 
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          onProgress?.(100)
-          try {
-            resolve(JSON.parse(xhr.responseText) as ApiProjectFile[])
-          } catch {
-            resolve([])
-          }
-        } else {
-          let message = `Erreur lors de l'import (${xhr.status})`
-          try {
-            const body = JSON.parse(xhr.responseText) as { message?: string | string[] }
-            if (body?.message) {
-              message = Array.isArray(body.message)
-                ? body.message.join(', ')
-                : body.message
-            }
-          } catch {
-            // keep default message
-          }
-          reject(new RoadmapApiError(message, xhr.status))
-        }
+    let message = `Erreur lors de l'import (${result.status})`
+    try {
+      const body = JSON.parse(result.responseText) as { message?: string | string[] }
+      if (body?.message) {
+        message = Array.isArray(body.message)
+          ? body.message.join(', ')
+          : body.message
       }
-
-      xhr.onerror = () => {
-        reject(
-          new RoadmapApiError(
-            "Erreur réseau lors de l'envoi des fichiers vers le serveur.",
-            0
-          )
-        )
-      }
-
-      xhr.send(formData)
-    })
+    } catch {
+      // keep default message
+    }
+    throw new RoadmapApiError(message, result.status)
   },
 
   getProjectFileDownloadUrl(

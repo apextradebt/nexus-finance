@@ -78,9 +78,9 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
         {loadingMembers && <span className="text-[11px] text-slate-400">Chargement...</span>}
       </div>
 
-      {assignedAlerts.map(({ member, report }) => (
+      {assignedAlerts.map(({ member, report }, idx) => (
         <div
-          key={`alert-${member.id}`}
+          key={`alert-${member.id}-${idx}`}
           className={`flex items-start gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
             report.status === 'overload'
               ? 'border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-300'
@@ -133,7 +133,7 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
                 </td>
               </tr>
             ) : (
-              selectableMembers.map((member) => {
+              selectableMembers.map((member, idx) => {
                 const isAssigned = selectedAssigneeIds.some(
                   (id) =>
                     id.toLowerCase() === member.identifiant.toLowerCase() || id === member.id,
@@ -151,7 +151,7 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
 
                 return (
                   <tr
-                    key={member.id}
+                    key={`${member.id}-${idx}`}
                     onClick={() => onToggleAssignee(member.identifiant)}
                     className={`transition-colors cursor-pointer ${
                       isAssigned

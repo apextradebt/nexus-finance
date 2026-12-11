@@ -128,10 +128,10 @@ export default function TopProfilCard({
     const map = new Map(entities.map((e) => [e.id.toLowerCase(), e.name]))
     const list = sessionUser?.entreprises ?? []
     if (list.length > 0) {
-      return list.map((id) => map.get(id.toLowerCase()) ?? id)
+      return Array.from(new Set(list.map((id) => map.get(id.toLowerCase()) ?? id)))
     }
     if (sessionUser?.admin) {
-      return entities.map((e) => e.name)
+      return Array.from(new Set(entities.map((e) => e.name)))
     }
     return []
   }, [entities, sessionUser])
@@ -357,9 +357,9 @@ export default function TopProfilCard({
 
             {assignedCompanyNames.length > 0 && (
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {assignedCompanyNames.map((name) => (
+                {assignedCompanyNames.map((name, idx) => (
                   <span
-                    key={name}
+                    key={`${name}-${idx}`}
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                       isDark
                         ? 'border-slate-700 bg-slate-800/80 text-slate-200'
