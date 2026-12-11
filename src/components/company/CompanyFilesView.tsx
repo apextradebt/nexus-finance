@@ -57,7 +57,7 @@ export const CompanyFilesView: React.FC<CompanyFilesViewProps> = ({
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null)
   const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false)
   const [localDocs, setLocalDocs] = useState<LocalPendingDocument[]>(() =>
-    companyLocalStore.getLocalDocs(activeEntity.id)
+    activeEntity ? companyLocalStore.getLocalDocs(activeEntity.id) : []
   )
   const [syncingDocName, setSyncingDocName] = useState<string | null>(null)
 
@@ -65,8 +65,12 @@ export const CompanyFilesView: React.FC<CompanyFilesViewProps> = ({
   const isDark = theme === 'dark'
 
   useEffect(() => {
+    if (!activeEntity) {
+      setLocalDocs([])
+      return
+    }
     setLocalDocs(companyLocalStore.getLocalDocs(activeEntity.id))
-  }, [activeEntity.id])
+  }, [activeEntity])
 
   useEffect(() => {
     return () => {
@@ -128,6 +132,7 @@ export const CompanyFilesView: React.FC<CompanyFilesViewProps> = ({
       revolutMatched: boolean
     }
   ) => {
+    if (!activeEntity) return
     if (doc.storageStatus === 'local') {
       const updated = localDocs.map((d) =>
         d.name === doc.name ? { ...d, ...meta } : d
@@ -182,6 +187,7 @@ export const CompanyFilesView: React.FC<CompanyFilesViewProps> = ({
   }
 
   const handleSaveInvoice = async (draft: InvoiceDraft) => {
+    if (!activeEntity) return
     const totals = calculateInvoiceTotals(draft.lines)
     const filename = buildInvoiceFilename(draft)
     const pdfBlob = generateInvoicePdfBlob(draft)
@@ -232,7 +238,7 @@ export const CompanyFilesView: React.FC<CompanyFilesViewProps> = ({
   }
 
   const handleSyncLocalToNextcloud = async (doc: DisplayDocument) => {
-    if (doc.storageStatus !== 'local' || !doc.pdfBase64) return
+    if (!activeEntity || doc.storageStatus !== 'local' || !doc.pdfBase64) return
     setSyncingDocName(doc.name)
     try {
       const pdfFile = base64ToPdfFile(doc.pdfBase64, doc.name)
@@ -270,12 +276,15 @@ export const CompanyFilesView: React.FC<CompanyFilesViewProps> = ({
 
   const handleDeleteDoc = async (doc: DisplayDocument) => {
     if (doc.storageStatus === 'local') {
+      if (!activeEntity) return
       setLocalDocs(companyLocalStore.removeLocalDoc(activeEntity.id, doc.name))
       pushToast('info', `Document local "${doc.name}" supprimé`)
       return
     }
     await deleteDocument(doc.name)
   }
+
+  if (!activeEntity) return null
 
   return (
     <div

@@ -64,7 +64,7 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
   )
   const [selectedEntityType, setSelectedEntityType] = useState<
     EntityType | 'ALL'
-  >(activeEntity.type)
+  >(activeEntity?.type ?? 'ALL')
   const [selectedActivity, setSelectedActivity] = useState('Toutes activités')
   const [statusFilter, setStatusFilter] = useState<RuleStatus | 'ALL'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -89,8 +89,10 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
   const [bossApiOffline, setBossApiOffline] = useState(false)
 
   useEffect(() => {
-    setSelectedEntityType(activeEntity.type)
-  }, [activeEntity.id, activeEntity.type])
+    if (activeEntity) {
+      setSelectedEntityType(activeEntity.type)
+    }
+  }, [activeEntity])
 
   useEffect(() => {
     saveCustomFiscalRules(customRules)
@@ -308,6 +310,8 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
   }, [allRules, selectedEntityType, selectedActivity, statusFilter, searchQuery])
 
   const isCrawlRunning = crawlStatus?.state === 'running'
+
+  if (!activeEntity) return null
 
   return (
     <div

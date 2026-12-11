@@ -13,7 +13,7 @@ import type { CompanyEntity } from '../../../types/company'
 interface EntitySelectorDropdownProps {
   isDark: boolean
   entities: CompanyEntity[]
-  activeEntity: CompanyEntity
+  activeEntity: CompanyEntity | null
   isLoading: boolean
   onSelectEntity: (id: string) => void
   onDeleteEntity: (id: string) => Promise<void>
@@ -64,11 +64,13 @@ export function EntitySelectorDropdown({
           <Building2 size={15} className="text-indigo-500 flex-shrink-0" />
         )}
         <span className="max-w-[180px] truncate font-semibold">
-          {activeEntity.name}
+          {activeEntity ? activeEntity.name : isLoading ? 'Chargement...' : 'Aucune société'}
         </span>
-        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-mono">
-          {activeEntity.type}
-        </span>
+        {activeEntity && (
+          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 font-mono">
+            {activeEntity.type}
+          </span>
+        )}
         <ChevronDown
           size={14}
           className={`transition-transform duration-200 text-slate-400 ${
@@ -99,7 +101,7 @@ export function EntitySelectorDropdown({
 
             <div className="space-y-1 max-h-64 overflow-y-auto custom-scrollbar">
               {entities.map((entity) => {
-                const isCurrent = entity.id === activeEntity.id
+                const isCurrent = activeEntity ? entity.id === activeEntity.id : false
                 return (
                   <div
                     key={entity.id}

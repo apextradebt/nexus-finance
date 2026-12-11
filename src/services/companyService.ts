@@ -7,76 +7,10 @@ import type {
   TaxSimulationResult
 } from '../types/company'
 
-export const DEFAULT_ENTITIES: CompanyEntity[] = [
-]
 
 export const DEFAULT_TRANSACTIONS: RevolutTransaction[] = []
 
-export const DEFAULT_RULES: CompanyRule[] = [
-  // Legal Rules for SAS Informatique
-  {
-    id: 'rule-l1',
-    entityId: 'ent-sas-info',
-    title: 'Exonération Régime Mère-Fille (95%)',
-    category: 'legal',
-    type: 'Fiscalité des dividendes',
-    value: '95% exonéré (quote-part 5%)',
-    active: true,
-    description: 'Art. 145 et 216 du CGI. Les dividendes versés à la Holding sont exonérés à 95% d impôt sur les sociétés.'
-  },
-  {
-    id: 'rule-l2',
-    entityId: 'ent-sas-info',
-    title: 'TVA 20% collectée et autoliquidation UE',
-    category: 'legal',
-    type: 'Taxes indirectes',
-    value: '20% Normal / 0% Intra-UE',
-    active: true,
-    description: 'Déclaration mensuelle CA3 avec rapprochement automatique des débits Revolut.'
-  },
-  {
-    id: 'rule-l3',
-    entityId: 'ent-sas-info',
-    title: 'Plafond amortissement véhicule électrique',
-    category: 'legal',
-    type: 'Amortissement fiscal',
-    value: '30 000 € / véhicule',
-    active: true,
-    description: 'Déductibilité maximale fiscale pour les flottes professionnelles zéro émission.'
-  },
-
-  // Custom Rules for SAS Informatique
-  {
-    id: 'rule-c1',
-    entityId: 'ent-sas-info',
-    title: 'Remontée management fees 15% vers Holding',
-    category: 'custom',
-    type: 'Convention intra-groupe',
-    value: '15% du CA HT mensuel',
-    active: true,
-    description: 'Rémunération des prestations stratégiques, juridiques et IT fournies par la société mère.'
-  },
-  {
-    id: 'rule-c2',
-    entityId: 'ent-sas-info',
-    title: 'Alerte trésorerie basse < 15 000 €',
-    category: 'custom',
-    type: 'Sécurité de trésorerie',
-    value: 'Seuil minimum 15 000 €',
-    active: true,
-    description: 'Notification push et email aux gérants en cas de passage sous le seuil de sécurité opérationnel.'
-  },
-  {
-    id: 'rule-c3',
-    entityId: 'ent-sas-info',
-    title: 'Validation double gérance dépenses > 10 000 €',
-    category: 'custom',
-    type: 'Gouvernance & Dépenses',
-    value: 'Plafond 10 000 €',
-    active: true,
-    description: 'Tout paiement sortant dépassant 10 000 € nécessite l approbation conjointe du gérant et du trésorier.'
-  }
-]
+export const DEFAULT_RULES: CompanyRule[] = []
 
 export const DEFAULT_DOCUMENTS: CompanyDocument[] = []
 
@@ -113,39 +47,63 @@ const STORAGE_KEYS = {
 
 export const CompanyService = {
   getEntities(): CompanyEntity[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.ENTITIES)
-    return raw ? JSON.parse(raw) : DEFAULT_ENTITIES
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.ENTITIES)
+      if (!raw) return []
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as CompanyEntity[]) : []
+    } catch {
+      return []
+    }
   },
   saveEntities(entities: CompanyEntity[]) {
     localStorage.setItem(STORAGE_KEYS.ENTITIES, JSON.stringify(entities))
   },
 
   getTransactions(): RevolutTransaction[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS)
-    return raw ? JSON.parse(raw) : DEFAULT_TRANSACTIONS
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS)
+      if (!raw) return DEFAULT_TRANSACTIONS
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as RevolutTransaction[]) : DEFAULT_TRANSACTIONS
+    } catch {
+      return DEFAULT_TRANSACTIONS
+    }
   },
   saveTransactions(txs: RevolutTransaction[]) {
     localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(txs))
   },
 
   getRules(): CompanyRule[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.RULES)
-    return raw ? JSON.parse(raw) : DEFAULT_RULES
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.RULES)
+      if (!raw) return DEFAULT_RULES
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as CompanyRule[]) : DEFAULT_RULES
+    } catch {
+      return DEFAULT_RULES
+    }
   },
   saveRules(rules: CompanyRule[]) {
     localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(rules))
   },
 
   getDocuments(): CompanyDocument[] {
-    const raw = localStorage.getItem(STORAGE_KEYS.DOCUMENTS)
-    return raw ? JSON.parse(raw) : DEFAULT_DOCUMENTS
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.DOCUMENTS)
+      if (!raw) return DEFAULT_DOCUMENTS
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as CompanyDocument[]) : DEFAULT_DOCUMENTS
+    } catch {
+      return DEFAULT_DOCUMENTS
+    }
   },
   saveDocuments(docs: CompanyDocument[]) {
     localStorage.setItem(STORAGE_KEYS.DOCUMENTS, JSON.stringify(docs))
   },
 
   getActiveEntityId(): string {
-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_ENTITY) || DEFAULT_ENTITIES[1].id // Default to SAS Informatique
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_ENTITY) || ''
   },
   saveActiveEntityId(id: string) {
     localStorage.setItem(STORAGE_KEYS.ACTIVE_ENTITY, id)

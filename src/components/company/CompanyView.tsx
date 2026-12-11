@@ -3,7 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   CheckCircle2,
   AlertCircle,
+  Building2,
   Info,
+  Loader2,
+  Plus,
   X,
   RefreshCw,
 } from 'lucide-react'
@@ -26,6 +29,9 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
   const {
     hasAccess,
     activeTab,
+    activeEntity,
+    isLoadingCompanies,
+    setIsNewEntityModalOpen,
     setIsNewRuleModalOpen,
     apiError,
     refreshCompanies,
@@ -98,56 +104,108 @@ export const CompanyView: React.FC<CompanyViewProps> = ({ theme = 'light' }) => 
 
       {/* Main Workspace based on active tab */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <AnimatePresence mode="wait">
-          {/* TAB 1: GÉNÉRAL */}
-          {activeTab === 'général' && (
-            <motion.div
-              key="schemas-tab"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="flex-1 flex flex-col gap-4 overflow-y-auto pr-1 custom-scrollbar"
-            >
-              {/* Identity Banner */}
-              <EntityIdentityBanner theme={theme} />
+        {!activeEntity ? (
+          <div
+            className={`flex-1 rounded-3xl border flex flex-col items-center justify-center text-center p-8 backdrop-blur-md ${
+              isDark
+                ? 'bg-slate-900/85 border-slate-700/60 text-slate-200'
+                : 'bg-white/95 border-slate-100 text-slate-700'
+            }`}
+          >
+            {isLoadingCompanies ? (
+              <>
+                <Loader2 size={32} className="animate-spin text-indigo-500 mb-3" />
+                <p className="text-sm font-semibold">
+                  Chargement des entreprises depuis l&apos;API Nextcloud...
+                </p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Récupération des structures, règles et documents en cours.
+                </p>
+              </>
+            ) : (
+              <>
+                <Building2 size={36} className="text-slate-400 mb-3 opacity-60" />
+                <p className="text-sm font-semibold">Aucune entreprise disponible</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-md">
+                  Aucune société n&apos;a été retournée par l&apos;API pour votre compte. Créez votre première structure ou actualisez la connexion.
+                </p>
+                <div className="mt-4 flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void refreshCompanies()}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
+                      isDark
+                        ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    <RefreshCw size={13} />
+                    Actualiser
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsNewEntityModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[#111827] text-white hover:bg-black transition cursor-pointer"
+                  >
+                    <Plus size={13} />
+                    Créer une entreprise
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          <AnimatePresence mode="wait">
+            {/* TAB 1: GÉNÉRAL */}
+            {activeTab === 'général' && (
+              <motion.div
+                key="schemas-tab"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+                className="flex-1 flex flex-col gap-4 overflow-y-auto pr-1 custom-scrollbar"
+              >
+                {/* Identity Banner */}
+                <EntityIdentityBanner theme={theme} />
 
-              {/* 2-column Grid: Left Revolut Pro Trésorerie / Right Schéma interactif propre à l'entreprise */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-2 flex-1">
-                <RevolutCashflowWidget theme={theme} />
-                <CompanySchemaNetworkView theme={theme} />
-              </div>
-            </motion.div>
-          )}
+                {/* 2-column Grid: Left Revolut Pro Trésorerie / Right Schéma interactif propre à l'entreprise */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-2 flex-1">
+                  <RevolutCashflowWidget theme={theme} />
+                  <CompanySchemaNetworkView theme={theme} />
+                </div>
+              </motion.div>
+            )}
 
-          {/* TAB 2: FILES */}
-          {activeTab === 'files' && (
-            <motion.div
-              key="files-tab"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="flex-1 flex flex-col min-h-0"
-            >
-              <CompanyFilesView theme={theme} />
-            </motion.div>
-          )}
+            {/* TAB 2: FILES */}
+            {activeTab === 'files' && (
+              <motion.div
+                key="files-tab"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+                className="flex-1 flex flex-col min-h-0"
+              >
+                <CompanyFilesView theme={theme} />
+              </motion.div>
+            )}
 
-          {/* TAB 3: RÈGLES */}
-          {activeTab === 'rules' && (
-            <motion.div
-              key="rules-tab"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2 }}
-              className="flex-1 flex flex-col min-h-0"
-            >
-              <CompanyRulesTabView theme={theme} />
-            </motion.div>
-          )}
-        </AnimatePresence>
+            {/* TAB 3: RÈGLES */}
+            {activeTab === 'rules' && (
+              <motion.div
+                key="rules-tab"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+                className="flex-1 flex flex-col min-h-0"
+              >
+                <CompanyRulesTabView theme={theme} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        )}
       </div>
 
       {/* Floating Toasts (matching Roadmap feedback system) */}
