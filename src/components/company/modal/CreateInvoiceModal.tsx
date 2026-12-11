@@ -14,6 +14,7 @@ import {
   calculateInvoiceTotals,
   generateInvoicePdfBlob,
 } from '../../../services/invoicePdf'
+import { saveBlobToDisk } from '../../../services/fileDownload'
 import { InvoiceClientSection } from '../invoice/InvoiceClientSection'
 import { InvoiceIssuerSection } from '../invoice/InvoiceIssuerSection'
 import { InvoiceLinesSection } from '../invoice/InvoiceLinesSection'
@@ -174,13 +175,8 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
 
   const handleDownloadPreview = () => {
     const draft = buildDraft()
-    if (!draft || !previewUrl) return
-    const a = document.createElement('a')
-    a.href = previewUrl
-    a.download = buildInvoiceFilename(draft)
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
+    if (!draft) return
+    void saveBlobToDisk(generateInvoicePdfBlob(draft), buildInvoiceFilename(draft))
   }
 
   const handleSubmit = async () => {

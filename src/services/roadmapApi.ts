@@ -2,6 +2,7 @@ import type { ProjectCategory, SubTask, TaskDependency } from '../types/roadmap'
 import type { CompanyMember } from '../types/user'
 import { apiFetch, apiUploadFormData } from './session'
 import { getApiBaseUrl } from './apiConfig'
+import { saveBlobToDisk } from './fileDownload'
 
 export { getApiBaseUrl }
 export const API_BASE_URL = getApiBaseUrl()
@@ -480,7 +481,7 @@ export const roadmapApi = {
   async downloadProjectFile(
     projectId: number | string,
     filename: string
-  ): Promise<void> {
+  ): Promise<string | null> {
     const url = this.getProjectFileDownloadUrl(projectId, filename)
     const response = await apiFetch(url)
     if (!response.ok) {
@@ -491,14 +492,7 @@ export const roadmapApi = {
     }
 
     const blob = await response.blob()
-    const blobUrl = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = blobUrl
-    anchor.download = filename
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    URL.revokeObjectURL(blobUrl)
+    return saveBlobToDisk(blob, filename)
   },
 
   deleteProjectFile(

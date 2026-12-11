@@ -953,7 +953,10 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
     async (filename: string) => {
       if (!activeEntity?.id) return
       try {
-        await companyApi.downloadCompanyFile(activeEntity.id, filename)
+        const savedPath = await companyApi.downloadCompanyFile(activeEntity.id, filename)
+        if (savedPath) {
+          pushToast('success', `Document enregistré : ${savedPath}`)
+        }
       } catch (err) {
         pushToast(
           'error',

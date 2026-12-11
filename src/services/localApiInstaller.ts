@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { saveBlobToDisk } from './fileDownload'
 
 export type HostOs = 'windows' | 'linux' | 'macos'
 
@@ -530,12 +531,5 @@ export const downloadLocalApiInstallScript = (
     : buildBashInstallScript(config)
   const filename = isWin ? 'install-nexus-erp-api.ps1' : 'install-nexus-erp-api.sh'
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  void saveBlobToDisk(blob, filename)
 }

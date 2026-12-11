@@ -1,6 +1,7 @@
 import { apiFetch, apiUploadFormData } from './session'
 import type { FlowModel } from '../fiscal/types'
 import { getApiBaseUrl } from './apiConfig'
+import { saveBlobToDisk } from './fileDownload'
 import type {
   ArborescenceEdge,
   ArborescenceNode,
@@ -288,7 +289,10 @@ export const companyApi = {
     return `${getApiBaseUrl()}/companies/${encodeURIComponent(companyId)}/files/${encodeURIComponent(filename)}/download`
   },
 
-  async downloadCompanyFile(companyId: string, filename: string): Promise<void> {
+  async downloadCompanyFile(
+    companyId: string,
+    filename: string
+  ): Promise<string | null> {
     const url = this.getCompanyFileDownloadUrl(companyId, filename)
     const response = await apiFetch(url)
     if (!response.ok) {
@@ -299,14 +303,7 @@ export const companyApi = {
     }
 
     const blob = await response.blob()
-    const blobUrl = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = blobUrl
-    anchor.download = filename
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    URL.revokeObjectURL(blobUrl)
+    return saveBlobToDisk(blob, filename)
   },
 
   deleteCompanyFile(
