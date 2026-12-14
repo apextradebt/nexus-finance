@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Trash2, Calendar, Clock, AlertTriangle } from 'lucide-react'
+import { X, Trash2 } from 'lucide-react'
 import type {
   Task,
   TimelineColumnId,
@@ -9,21 +9,15 @@ import type {
   TeamMember,
   PastelColor,
   Project,
-  TaskDependency,
-  TaskDependencyType,
-  SubTask,
 } from '../../types/roadmap'
-import type { CompanyMember } from '../../types/user'
-import { roadmapApi } from '../../services/roadmapApi'
 import { ConfirmDialog } from '../common/ConfirmDialog'
 import {
   TaskAssigneesSection,
   TaskDependenciesSection,
+  TaskPlanningSection,
   TaskSubtasksSection,
   TaskTagsSection,
-  addDaysToIso,
-  diffDaysInclusive,
-  formatShortFr,
+  useTaskDrawerState,
 } from './task-drawer'
 
 interface TaskDrawerProps {
@@ -69,105 +63,19 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
 }) => {
   const isDark = theme === 'dark'
 
-  const [currentTaskId, setCurrentTaskId] = useState(task?.id)
-  const [title, setTitle] = useState(task?.title || '')
-  const [description, setDescription] = useState(task?.description || '')
-  const [columnId, setColumnId] = useState<TimelineColumnId>(task?.columnId || 'unplanned')
-  const [stackId, setStackId] = useState<number | undefined>(task?.stackId)
-  const [startDate, setStartDate] = useState(task?.startDate || '')
-  const [endDate, setEndDate] = useState(
-    task?.endDate || (task?.dueDateIso ? task.dueDateIso.slice(0, 10) : ''),
-  )
-  const [estimatedHours, setEstimatedHours] = useState<string>(
-    task?.estimatedHours !== undefined ? String(task.estimatedHours) : '',
-  )
-  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(task?.tagIds || [])
-  const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>(
-    task?.assigneeIds || [],
-  )
-  const [dependencies, setDependencies] = useState<TaskDependency[]>(
-    task?.dependencies || [],
-  )
-  const [subtasks, setSubtasks] = useState<SubTask[]>(task?.subtasks || [])
-  const [isSaving, setIsSaving] = useState(false)
-  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
-
-  const [companyMembers, setCompanyMembers] = useState<CompanyMember[]>([])
-  const [loadingMembers, setLoadingMembers] = useState(false)
-
-  if (task && currentTaskId !== task.id) {
-    setCurrentTaskId(task.id)
-    setTitle(task.title)
-    setDescription(task.description || '')
-    setColumnId(task.columnId)
-    setStackId(task.stackId)
-    setStartDate(task.startDate || '')
-    setEndDate(task.endDate || (task.dueDateIso ? task.dueDateIso.slice(0, 10) : ''))
-    setEstimatedHours(task.estimatedHours !== undefined ? String(task.estimatedHours) : '')
-    setSelectedTagIds(task.tagIds || [])
-    setSelectedAssigneeIds(task.assigneeIds || [])
-    setDependencies(task.dependencies || [])
-    setSubtasks(task.subtasks || [])
-  }
-
-  useEffect(() => {
-    if (!isOpen || !project?.companyId) return
-    let cancelled = false
-    setLoadingMembers(true)
-    void roadmapApi
-      .fetchCompanyMembers(project.companyId)
-      .then((members) => {
-        if (!cancelled) setCompanyMembers(members)
-      })
-      .catch(() => {
-        if (!cancelled) setCompanyMembers([])
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingMembers(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [isOpen, project?.companyId])
-
-  const selectableMembers: CompanyMember[] = useMemo(() => {
-    const raw: CompanyMember[] =
-      project?.companyId && companyMembers.length > 0
-        ? companyMembers
-        : teamMembers.map((m) => ({
-            id: m.id,
-            userId: m.id,
-            identifiant: m.id,
-            name: m.name,
-            prenom: m.name.split(' ')[0] || m.name,
-            nom: m.name.split(' ').slice(1).join(' '),
-            role: m.role,
-            email: '',
-            heuresParSemaine: 35,
-            maxTachesParalleles: 3,
-            horairesTravail: '09:00 - 18:00',
-            joursTravail: 5,
-          }))
-
-    const seen = new Set<string>()
-    return raw.filter((m) => {
-      const key = (m.identifiant || m.id).toLowerCase()
-      if (!key || seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-  }, [companyMembers, project?.companyId, teamMembers])
-
-  const durationDays = diffDaysInclusive(startDate, endDate)
-  const hasDateOrderError = Boolean(startDate && endDate && endDate < startDate)
-  const parsedHours = estimatedHours.trim()
-    ? Number(estimatedHours.replace(',', '.'))
-    : undefined
-  const validEstimatedHours =
-    parsedHours !== undefined && Number.isFinite(parsedHours) && parsedHours >= 0
-      ? parsedHours
-      : undefined
+  const state = useTaskDrawerState({
+    task,
+    project,
+    columns,
+    isOpen,
+    onClose,
+    onSave,
+    onDelete,
+    onCreateTag,
+    onAssignTag,
+    onRemoveTag,
+    teamMembers,
+  })
 
   if (!isOpen || !task) return null
 
@@ -176,62 +84,6 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
       ? 'bg-slate-800 border-slate-700 text-white placeholder:text-slate-500'
       : 'bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400'
   }`
-
-  const handleSave = async () => {
-    if (!title.trim() || isSaving || hasDateOrderError) return
-    setIsSaving(true)
-    const effectiveEnd = endDate || undefined
-    await onSave({
-      ...task,
-      title: title.trim(),
-      description: description.trim(),
-      columnId,
-      stackId,
-      startDate: startDate || undefined,
-      endDate: effectiveEnd,
-      estimatedHours: validEstimatedHours,
-      dueDate: effectiveEnd ? formatShortFr(effectiveEnd) : '',
-      dueDateIso: effectiveEnd ? `${effectiveEnd}T12:00:00.000Z` : null,
-      tagIds: selectedTagIds,
-      assigneeIds: selectedAssigneeIds,
-      dependencies,
-      subtasks,
-    })
-    setIsSaving(false)
-    onClose()
-  }
-
-  const handleToggleTag = async (tagId: string) => {
-    const selected = selectedTagIds.includes(tagId)
-    setSelectedTagIds((prev) =>
-      selected ? prev.filter((id) => id !== tagId) : [...prev, tagId],
-    )
-    if (selected) await onRemoveTag?.(task.id, tagId)
-    else await onAssignTag?.(task.id, tagId)
-  }
-
-  const handleCreateAndSelectTag = async (name: string, color: PastelColor) => {
-    const created = await onCreateTag(name, color)
-    if (created) {
-      setSelectedTagIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]))
-      await onAssignTag?.(task.id, created.id)
-    }
-  }
-
-  const handleAddDependency = (
-    predecessorId: string,
-    type: TaskDependencyType,
-    lagDays: number,
-  ) => {
-    if (dependencies.some((d) => d.predecessorId === predecessorId)) return
-    setDependencies((prev) => [...prev, { predecessorId, type, lagDays }])
-  }
-
-  const handleAlignStartDate = (earliestAllowedStart: string) => {
-    const currentDur = durationDays && durationDays > 0 ? durationDays - 1 : 2
-    setStartDate(earliestAllowedStart)
-    setEndDate(addDaysToIso(earliestAllowedStart, currentDur))
-  }
 
   return (
     <AnimatePresence>
@@ -270,7 +122,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsDeleteConfirmOpen(true)}
+                onClick={() => state.setIsDeleteConfirmOpen(true)}
                 title="Supprimer la tâche"
                 className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-full transition-colors cursor-pointer"
               >
@@ -296,8 +148,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  value={state.title}
+                  onChange={(e) => state.setTitle(e.target.value)}
                   placeholder="Nom de la tâche"
                   className={`${inputCls} text-sm font-semibold`}
                 />
@@ -310,27 +162,14 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                   value={
                     columns.length > 0
                       ? String(
-                          stackId ||
-                            columns.find((c) => c.id === columnId)?.stackId ||
+                          state.stackId ||
+                            columns.find((c) => c.id === state.columnId)?.stackId ||
                             columns[0]?.stackId ||
-                            columnId,
+                            state.columnId,
                         )
-                      : columnId
+                      : state.columnId
                   }
-                  onChange={(e) => {
-                    const val = e.target.value
-                    const matched = columns.find(
-                      (c) =>
-                        (c.stackId > 0 ? String(c.stackId) : c.id) === val,
-                    )
-                    if (matched) {
-                      setColumnId(matched.id)
-                      setStackId(matched.stackId || undefined)
-                    } else {
-                      setColumnId(val as TimelineColumnId)
-                      setStackId(undefined)
-                    }
-                  }}
+                  onChange={(e) => state.handleColumnChange(e.target.value)}
                   className={`${inputCls} cursor-pointer`}
                 >
                   {columns.length > 0
@@ -351,102 +190,40 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
               </div>
             </div>
 
-            {/* Planification (Début, Fin, Heures) */}
-            <div
-              className={`rounded-2xl border p-4 space-y-3 ${
-                isDark ? 'border-slate-800 bg-slate-800/40' : 'border-slate-200/80 bg-slate-50/70'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold">
-                  <Calendar size={14} className="text-indigo-500" />
-                  Planification (Début &amp; Fin)
-                </span>
-                {durationDays !== null && durationDays > 0 && (
-                  <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
-                    Durée : {durationDays} jour{durationDays > 1 ? 's' : ''}
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                    Date de début
-                  </label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setStartDate(val)
-                      if (val && (!endDate || endDate < val)) setEndDate(addDaysToIso(val, 2))
-                    }}
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                    Date de fin
-                  </label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    min={startDate || undefined}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className={inputCls}
-                  />
-                </div>
-                <div>
-                  <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-400 mb-1">
-                    <Clock size={11} />
-                    Charge estimée (h)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.5"
-                    value={estimatedHours}
-                    onChange={(e) => setEstimatedHours(e.target.value)}
-                    placeholder="Ex: 14"
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-
-              {hasDateOrderError && (
-                <p className="text-xs font-medium text-rose-500 flex items-center gap-1.5">
-                  <AlertTriangle size={13} />
-                  La date de fin doit être postérieure ou égale à la date de début.
-                </p>
-              )}
-            </div>
+            <TaskPlanningSection
+              startDate={state.startDate}
+              endDate={state.endDate}
+              estimatedHours={state.estimatedHours}
+              durationDays={state.durationDays}
+              hasDateOrderError={state.hasDateOrderError}
+              onStartDateChange={state.handleStartDateChange}
+              onEndDateChange={state.setEndDate}
+              onEstimatedHoursChange={state.setEstimatedHours}
+              isDark={isDark}
+              inputCls={inputCls}
+            />
 
             <TaskDependenciesSection
               taskId={task.id}
-              startDate={startDate}
+              startDate={state.startDate}
               allProjectTasks={allProjectTasks}
-              dependencies={dependencies}
-              onAdd={handleAddDependency}
-              onRemove={(id) => setDependencies((p) => p.filter((d) => d.predecessorId !== id))}
-              onAlignStartDate={handleAlignStartDate}
+              dependencies={state.dependencies}
+              onAdd={state.handleAddDependency}
+              onRemove={state.handleRemoveDependency}
+              onAlignStartDate={state.handleAlignStartDate}
               isDark={isDark}
               inputCls={inputCls}
             />
 
             <TaskSubtasksSection
-              subtasks={subtasks}
-              defaultStartDate={startDate}
-              defaultEndDate={endDate}
-              defaultAssigneeId={selectedAssigneeIds[0]}
-              selectableMembers={selectableMembers}
-              onAdd={(sub) => setSubtasks((p) => [...p, sub])}
-              onToggle={(id) =>
-                setSubtasks((p) =>
-                  p.map((s) => (s.id === id ? { ...s, completed: !s.completed } : s)),
-                )
-              }
-              onDelete={(id) => setSubtasks((p) => p.filter((s) => s.id !== id))}
+              subtasks={state.subtasks}
+              defaultStartDate={state.startDate}
+              defaultEndDate={state.endDate}
+              defaultAssigneeId={state.selectedAssigneeIds[0]}
+              selectableMembers={state.selectableMembers}
+              onAdd={state.handleAddSubtask}
+              onToggle={state.handleToggleSubtask}
+              onDelete={state.handleDeleteSubtask}
               isDark={isDark}
               inputCls={inputCls}
             />
@@ -457,8 +234,8 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                 Description détaillée
               </label>
               <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                value={state.description}
+                onChange={(e) => state.setDescription(e.target.value)}
                 rows={3}
                 placeholder="Notes, spécifications ou critères d'acceptation..."
                 className={`${inputCls} resize-none leading-relaxed`}
@@ -468,28 +245,24 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             <TaskTagsSection
               projectCategory={project?.category ?? 'informatique'}
               availableTags={availableTags}
-              selectedTagIds={selectedTagIds}
-              onToggleTag={handleToggleTag}
-              onCreateAndSelectTag={handleCreateAndSelectTag}
+              selectedTagIds={state.selectedTagIds}
+              onToggleTag={state.handleToggleTag}
+              onCreateAndSelectTag={state.handleCreateAndSelectTag}
               isDark={isDark}
               inputCls={inputCls}
             />
 
             <TaskAssigneesSection
               taskId={task.id}
-              columnId={columnId}
-              startDate={startDate}
-              endDate={endDate}
-              estimatedHours={validEstimatedHours}
+              columnId={state.columnId}
+              startDate={state.startDate}
+              endDate={state.endDate}
+              estimatedHours={state.validEstimatedHours}
               allProjectTasks={allProjectTasks}
-              selectableMembers={selectableMembers}
-              selectedAssigneeIds={selectedAssigneeIds}
-              loadingMembers={loadingMembers}
-              onToggleAssignee={(id) =>
-                setSelectedAssigneeIds((p) =>
-                  p.includes(id) ? p.filter((x) => x !== id) : [...p, id],
-                )
-              }
+              selectableMembers={state.selectableMembers}
+              selectedAssigneeIds={state.selectedAssigneeIds}
+              loadingMembers={state.loadingMembers}
+              onToggleAssignee={state.handleToggleAssignee}
               isDark={isDark}
             />
           </div>
@@ -505,31 +278,25 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => void handleSave()}
-              disabled={isSaving || hasDateOrderError || !title.trim()}
+              onClick={() => void state.handleSave()}
+              disabled={state.isSaving || state.hasDateOrderError || !state.title.trim()}
               className="px-6 py-2.5 bg-[#111827] text-white text-xs font-semibold rounded-full hover:bg-black disabled:opacity-40 transition-all shadow-md cursor-pointer"
             >
-              {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
+              {state.isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
             </button>
           </div>
         </motion.div>
       </div>
 
       <ConfirmDialog
-        isOpen={isDeleteConfirmOpen}
+        isOpen={state.isDeleteConfirmOpen}
         theme={theme}
         title="Supprimer cette tâche ?"
         message={`Êtes-vous sûr de vouloir supprimer la tâche « ${task.title} » ainsi que ses sous-tâches et contraintes ? Cette action est irréversible.`}
         confirmLabel="Supprimer la tâche"
-        isLoading={isDeleting}
-        onCancel={() => setIsDeleteConfirmOpen(false)}
-        onConfirm={async () => {
-          setIsDeleting(true)
-          await onDelete(task.id)
-          setIsDeleting(false)
-          setIsDeleteConfirmOpen(false)
-          onClose()
-        }}
+        isLoading={state.isDeleting}
+        onCancel={() => state.setIsDeleteConfirmOpen(false)}
+        onConfirm={state.handleConfirmDelete}
       />
     </AnimatePresence>
   )

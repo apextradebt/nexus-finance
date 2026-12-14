@@ -108,7 +108,8 @@ describe('Moteur de simulation financière pur (src/engine)', () => {
       { id: 'f-div-h', sourceId: 'sas', targetId: 'holding', flowType: 'DIVIDENDES', inputMode: 'RESIDUAL', amount: 0 },
     ]
 
-    // Cas A : détention 100 % pendant 3 ans -> Régime mère-fille (QPFC 5 % * 25 % = 1,25 %)
+    // Cas A : détention 100 % pendant 3 ans -> Régime mère-fille :
+    // 0 € prélevé sur la flèche, QPFC 5 % (3 962,50 €) intégrée à l'assiette IS unique de la Holding (taux 15 %)
     const ownEligible: OwnershipEdge[] = [
       { id: 'own-1', ownerId: 'holding', targetId: 'sas', holdingPercent: 100, holdingYears: 3 },
     ]
@@ -121,11 +122,16 @@ describe('Moteur de simulation financière pur (src/engine)', () => {
     })
 
     const divEligible = withMereFille.fluxResults.find((f) => f.flowId === 'f-div-h')!
+    const holdingEligible = withMereFille.accountsByActorId['holding']
     expect(divEligible.montantBrut).toBe(79250)
-    expect(divEligible.totalPrelevements).toBe(Math.round(79250 * 0.05 * 0.25)) // 991 €
-    expect(divEligible.appliedRules.some((r) => r.ruleId === 'regle-mere-fille')).toBe(true)
+    expect(divEligible.totalPrelevements).toBe(0)
+    expect(divEligible.montantNetRecu).toBe(79250)
+    expect(divEligible.mereFilleStatus?.applicable).toBe(true)
+    expect(holdingEligible.resultatAvantIS).toBe(Math.round(79250 * 0.05)) // 3 963 €
+    expect(holdingEligible.impotSocietes).toBe(Math.round(79250 * 0.05 * 0.15)) // 594 €
 
-    // Cas B : détention 3 % -> hors mère-fille (IS plein 25 %)
+    // Cas B : détention 3 % -> hors mère-fille :
+    // 0 € prélevé sur la flèche, 100 % (79 250 €) intégré à l'assiette IS unique de la Holding (15 % jusqu'à 42 500 € puis 25 %)
     const ownNotEligible: OwnershipEdge[] = [
       { id: 'own-2', ownerId: 'holding', targetId: 'sas', holdingPercent: 3, holdingYears: 3 },
     ]
@@ -138,10 +144,14 @@ describe('Moteur de simulation financière pur (src/engine)', () => {
     })
 
     const divNonEligible = withoutMereFille.fluxResults.find((f) => f.flowId === 'f-div-h')!
+    const holdingNonEligible = withoutMereFille.accountsByActorId['holding']
     expect(divNonEligible.montantBrut).toBe(79250)
-    expect(divNonEligible.totalPrelevements).toBe(Math.round(79250 * 0.25)) // 19 813 €
-    expect(divNonEligible.appliedRules.some((r) => r.ruleId === 'regle-dividendes-hors-mere-fille')).toBe(true)
-    expect(divEligible.montantNetRecu).toBeGreaterThan(divNonEligible.montantNetRecu)
+    expect(divNonEligible.totalPrelevements).toBe(0)
+    expect(divNonEligible.mereFilleStatus?.applicable).toBe(false)
+    expect(holdingNonEligible.resultatAvantIS).toBe(79250)
+    // 42 500 * 15 % (6 375) + 36 750 * 25 % (9 187,50) = 15 563 €
+    expect(holdingNonEligible.impotSocietes).toBe(Math.round(42500 * 0.15 + (79250 - 42500) * 0.25))
+    expect(holdingEligible.tresorerieNette).toBeGreaterThan(holdingNonEligible.tresorerieNette)
   })
 
   it('4. Calcul IS taux réduit 15 % (<= 42 500 €) puis 25 % au-delà', () => {
@@ -193,5 +203,59 @@ describe('Moteur de simulation financière pur (src/engine)', () => {
     expect(div.montantNetRecu).toBe(10000)
 
     expect(evaluateSafeArithmetic('min(base, 42500) * 0.15 + max(0, base - 42500) * 0.25', { base: 82500 })).toBe(16375)
+  })
+
+  it('6. Cas étalon 200k€ (SAS -> 20k€ Fees + 100k€ Dividendes -> Holding -> 50k€ Dividendes -> Dirigeant)', () => {
+    const flows: FlowEdge[] = [
+      { id: 'f-ca', sourceId: 'client', targetId: 'sas', flowType: 'CA', inputMode: 'FIXED', amount: 200000 },
+      { id: 'f-fees', sourceId: 'sas', targetId: 'holding', flowType: 'MANAGEMENT_FEES', inputMode: 'FIXED', amount: 20000 },
+      { id: 'f-div-h', sourceId: 'sas', targetId: 'holding', flowType: 'DIVIDENDES', inputMode: 'FIXED', amount: 100000 },
+      { id: 'f-div-p', sourceId: 'holding', targetId: 'dirigeant', flowType: 'DIVIDENDES', inputMode: 'FIXED', amount: 50000 },
+    ]
+
+    // A) Avec régime mère-fille (100 %, 2 ans)
+    const withMF = runSimulation({
+      actors: [CLIENT, SAS, HOLDING, DIRIGEANT],
+      ownershipEdges: [
+        { id: 'own-mf', ownerId: 'holding', targetId: 'sas', holdingPercent: 100, holdingYears: 2 },
+      ],
+      flowEdges: flows,
+      rules: DEFAULT_FISCAL_RULES,
+      scenario: { defaultTaxOption: 'PFU' },
+    })
+
+    expect(withMF.accountsByActorId['sas'].impotSocietes).toBe(40750)
+    expect(withMF.accountsByActorId['sas'].tresorerieNette).toBe(39250)
+    expect(withMF.accountsByActorId['holding'].resultatAvantIS).toBe(25000) // 20k fees + 5k QPFC
+    expect(withMF.accountsByActorId['holding'].impotSocietes).toBe(3750) // 25k * 15%
+    expect(withMF.accountsByActorId['holding'].tresorerieNette).toBe(66250) // 120k - 3750 - 50k
+    expect(withMF.accountsByActorId['dirigeant'].impotRevenu).toBe(15700) // 50k * 31.4%
+    expect(withMF.accountsByActorId['dirigeant'].tresorerieNette).toBe(34300)
+
+    // B) Hors régime mère-fille (0 % de détention)
+    const withoutMF = runSimulation({
+      actors: [CLIENT, SAS, HOLDING, DIRIGEANT],
+      ownershipEdges: [],
+      flowEdges: flows,
+      rules: DEFAULT_FISCAL_RULES,
+      scenario: { defaultTaxOption: 'PFU' },
+    })
+
+    expect(withoutMF.accountsByActorId['holding'].resultatAvantIS).toBe(120000) // 20k + 100k
+    expect(withoutMF.accountsByActorId['holding'].impotSocietes).toBe(25750) // 42500*15% + 77500*25%
+    expect(withoutMF.accountsByActorId['holding'].tresorerieNette).toBe(44250) // 120k - 25750 - 50k
+
+    // C) Option fiscale par personne (Barème IR sur le dirigeant malgré PFU par défaut)
+    const withBaremePerson = runSimulation({
+      actors: [CLIENT, SAS, HOLDING, { ...DIRIGEANT, taxOption: 'BAREME' }],
+      ownershipEdges: [
+        { id: 'own-mf', ownerId: 'holding', targetId: 'sas', holdingPercent: 100, holdingYears: 2 },
+      ],
+      flowEdges: flows,
+      rules: DEFAULT_FISCAL_RULES,
+      scenario: { defaultTaxOption: 'PFU' },
+    })
+    const divDirigeant = withBaremePerson.fluxResults.find((f) => f.flowId === 'f-div-p')!
+    expect(divDirigeant.appliedRules.some((r) => r.ruleId === 'regle-dividendes-bareme')).toBe(true)
   })
 })

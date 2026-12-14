@@ -72,6 +72,8 @@ export interface ArborescenceNode {
   subtitle?: string
   tag?: string
   entityId?: string
+  /** Option fiscale personnelle sur les dividendes reçus (prioritaire sur le défaut du scénario) */
+  taxOption?: 'PFU' | 'BAREME'
 }
 
 export interface ArborescenceEdge {

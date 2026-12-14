@@ -172,6 +172,8 @@ export interface ActorNode {
   taxRegime: 'IS' | 'IR'
   baseBalance: number
   entityId?: string
+  /** Option fiscale spécifique à cet acteur (ex: Personne physique : PFU ou Barème) */
+  taxOption?: 'PFU' | 'BAREME'
 }
 
 export interface OwnershipEdge {
@@ -246,6 +248,15 @@ export interface AppliedRuleTrace {
   validationStatus?: PublicodesValidationStatus
 }
 
+export interface MereFilleStatus {
+  applicable: boolean
+  holdingPercent: number
+  holdingYears: number
+  taxableSharePercent: number
+  taxableBase: number
+  reason: string
+}
+
 export interface FluxResult {
   flowId: string
   sourceId: string
@@ -260,6 +271,8 @@ export interface FluxResult {
   matchedRuleIds: string[]
   disabledRuleIds: string[]
   traceCalcul: string[]
+  /** Présent sur les dividendes entre deux sociétés à l'IS */
+  mereFilleStatus?: MereFilleStatus
 }
 
 export interface ActorAccount {
