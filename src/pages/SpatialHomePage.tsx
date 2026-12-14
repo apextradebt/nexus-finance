@@ -175,6 +175,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     theme={theme}
                     onLogout={onLogout}
                     setIsLoggedOut={setIsLoggedOut}
+                    onNavigateScreen={(screen) => setActiveScreen(screen)}
                   />
                 )}
               </div>

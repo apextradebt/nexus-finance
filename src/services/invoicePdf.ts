@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import type { InvoiceDraft, InvoiceLine, InvoiceTotals } from '../types/invoice'
+import { saveBlobToDisk } from './fileDownload'
 
 export function calculateInvoiceTotals(lines: InvoiceLine[]): InvoiceTotals {
   const byRate = new Map<number, number>()
@@ -332,12 +333,5 @@ export function base64ToPdfFile(base64: string, filename: string): File {
 
 export function downloadBase64Pdf(base64: string, filename: string): void {
   const blob = base64ToPdfBlob(base64)
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  void saveBlobToDisk(blob, filename)
 }

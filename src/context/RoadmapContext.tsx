@@ -243,7 +243,7 @@ interface RoadmapContextType {
   notes: ProjectNote[]
   activeProjectNotes: ProjectNote[]
   createNote: (title: string, content: string) => Promise<ProjectNote | null>
-  updateNote: (note: ProjectNote, isUpdating: boolean) => void
+  updateNote: (note: ProjectNote) => Promise<ProjectNote | null>
   deleteNote: (noteId: string) => Promise<void>
 
   // Loading & feedback states
@@ -303,7 +303,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
   const [apiError, setApiError] = useState<string | null>(null)
   const [toasts, setToasts] = useState<RoadmapToast[]>([])
 
-  const noteSaveTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const isMutatingBoardRef = useRef(false)
 
   const pushToast = useCallback(
@@ -1101,7 +1100,10 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
     async (filename: string) => {
       if (!activeProject) return
       try {
-        await roadmapApi.downloadProjectFile(activeProject.id, filename)
+        const savedPath = await roadmapApi.downloadProjectFile(activeProject.id, filename)
+        if (savedPath) {
+          pushToast('success', `Fichier enregistré : ${savedPath}`)
+        }
       } catch (err) {
         pushToast(
           'error',
@@ -1151,37 +1153,32 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
   )
 
   const updateNote = useCallback(
-    async (note: ProjectNote, isUpdating: boolean) => {
-      if (!activeProject) return
-      setNotes((prev) =>
-        prev.map((n) =>
-          n.id === note.id ? { ...note, updatedAt: 'Enregistrement...' } : n
+    async (note: ProjectNote): Promise<ProjectNote | null> => {
+      if (!activeProject) return null
+      setIsSavingNote(true)
+      try {
+        const saved = await roadmapApi.saveProjectNote(
+          activeProject.id,
+          note.id,
+          {
+            title: note.title,
+            content: note.content,
+          }
         )
-      )
-
-      if (isUpdating === true) {
-        setIsSavingNote(true)
-        try {
-          const saved = await roadmapApi.saveProjectNote(
-            activeProject.id,
-            note.id,
-            {
-              title: note.title,
-              content: note.content,
-            }
-          )
-          const mapped = mapApiNote(saved)
-          setNotes((prev) =>
-            prev.map((n) => (n.id === note.id ? mapped : n))
-          )
-        } catch (err) {
-          pushToast(
-            'error',
-            getErrorMessage(err, 'Échec de la sauvegarde de la note')
-          )
-        } finally {
-          setIsSavingNote(false)
-        }
+        const mapped = mapApiNote(saved)
+        setNotes((prev) =>
+          prev.map((n) => (n.id === note.id ? mapped : n))
+        )
+        pushToast('success', 'Note enregistrée sur Nextcloud')
+        return mapped
+      } catch (err) {
+        pushToast(
+          'error',
+          getErrorMessage(err, 'Échec de la sauvegarde de la note')
+        )
+        return null
+      } finally {
+        setIsSavingNote(false)
       }
     },
     [activeProject, mapApiNote, pushToast]
@@ -1190,8 +1187,6 @@ export const RoadmapProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteNote = useCallback(
     async (noteId: string) => {
       if (!activeProject) return
-      const existingTimer = noteSaveTimersRef.current[noteId]
-      if (existingTimer) clearTimeout(existingTimer)
 
       const snapshot = notes
       setNotes((prev) => prev.filter((n) => n.id !== noteId))

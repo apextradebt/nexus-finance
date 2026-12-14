@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::path::BaseDirectory;
 use tauri::Manager;
@@ -152,6 +152,76 @@ fn launch_local_api_installer(script_content: String, extension: String) -> Resu
     Err("Système d'exploitation non supporté pour l'ouverture automatique du terminal.".to_string())
 }
 
+fn sanitize_download_filename(raw: &str) -> String {
+    let base = Path::new(raw)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(raw)
+        .trim();
+
+    let cleaned: String = base
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if c.is_control() => '_',
+            _ => c,
+        })
+        .collect();
+
+    let trimmed = cleaned.trim_matches(|c| c == '.' || c == ' ');
+    if trimmed.is_empty() {
+        "telechargement.bin".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+#[tauri::command]
+fn save_downloaded_file(
+    app: tauri::AppHandle,
+    filename: String,
+    data: Vec<u8>,
+) -> Result<String, String> {
+    let downloads_dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))
+        .unwrap_or_else(|_| std::env::temp_dir());
+
+    fs::create_dir_all(&downloads_dir)
+        .map_err(|e| format!("Impossible d'accéder au dossier Téléchargements : {e}"))?;
+
+    let safe_name = sanitize_download_filename(&filename);
+    let mut target_path = downloads_dir.join(&safe_name);
+
+    if target_path.exists() {
+        let stem = Path::new(&safe_name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("fichier");
+        let ext = Path::new(&safe_name)
+            .extension()
+            .and_then(|e| e.to_str());
+
+        for idx in 1..=999 {
+            let candidate_name = match ext {
+                Some(e) if !e.is_empty() => format!("{stem} ({idx}).{e}"),
+                _ => format!("{stem} ({idx})"),
+            };
+            let candidate = downloads_dir.join(candidate_name);
+            if !candidate.exists() {
+                target_path = candidate;
+                break;
+            }
+        }
+    }
+
+    fs::write(&target_path, &data)
+        .map_err(|e| format!("Impossible d'enregistrer le fichier téléchargé : {e}"))?;
+
+    Ok(strip_windows_unc_prefix(&target_path))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -160,7 +230,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_host_os,
             get_bundled_api_zip_path,
-            launch_local_api_installer
+            launch_local_api_installer,
+            save_downloaded_file
         ])
         .setup(|app| {
             #[cfg(desktop)]
