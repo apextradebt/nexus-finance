@@ -29,12 +29,12 @@ import {
   Home,
   X,
   Trash2,
-  Check,
-  Sparkles,
   Cloud,
   Loader2,
   Pencil,
   Landmark,
+  Map as MapIcon,
+  RotateCcw,
 } from 'lucide-react'
 import { useCompany } from '../../context/CompanyContext'
 import type {
@@ -46,9 +46,20 @@ import type {
   EntityType,
   TaxRegime,
 } from '../../types/company'
-import { MODELES_STRUCTURE, optionsDeCreation, type ModeleStructure } from '../../data/structureTemplates'
+import {
+  MODELES_STRUCTURE,
+  optionsDeCreation,
+  type ModeleStructure,
+} from '../../data/structureTemplates'
 import { ImpactModele, ModeleGrid, ReglesModele } from './StructureModele'
-import { ETAT_NODE_ID, type TypeFlux } from '../../fiscal/types'
+import {
+  ETAT_NODE_ID,
+  FLOW_TYPE_META,
+  formatEuros,
+  inferFlowTypeFromLegacyLabel,
+  type FlowInputMode,
+} from '../../engine'
+import { FlowLinkModal, type FlowLinkFormResult } from './flux/FlowLinkModal'
 
 // --- Types React Flow ---
 
@@ -62,17 +73,26 @@ interface ActorNodeData extends Record<string, unknown> {
   entityId?: string
   isDark: boolean
   isActive?: boolean
+  isSimulation?: boolean
   onSelect?: () => void
   onEdit?: () => void
 }
 
 interface FlowEdgeData extends Record<string, unknown> {
+  edgeKind?: 'flow' | 'ownership'
   flowType: string
+  inputMode?: FlowInputMode
+  numericAmount?: number
+  holdingPercent?: number
+  holdingYears?: number
+  taxOption?: 'PFU' | 'BAREME'
+  ruleOverrides?: Record<string, boolean>
   amount?: string
   color: string
   lineStyle: EdgeStyleType
   curveType: EdgeCurveType
   animated: boolean
+  inspectActorId?: string
 }
 
 type ActorNodeType = Node<ActorNodeData, 'actor'>
@@ -83,81 +103,16 @@ interface GroupFlowNetworkViewProps {
   onSelectNode?: (nodeId: string) => void
 }
 
-// --- Presets de flux et couleurs ---
-
-const FLOW_PRESETS = [
-  {
-    id: 'gain',
-    label: 'Gain / Revenu',
-    color: '#10B981',
-    style: 'solid' as EdgeStyleType,
-    animated: true,
-  },
-  {
-    id: 'rentree',
-    label: 'Rentrée trésorerie',
-    color: '#3B82F6',
-    style: 'dashed' as EdgeStyleType,
-    animated: true,
-  },
-  {
-    id: 'depense',
-    label: 'Dépense / Charge',
-    color: '#EF4444',
-    style: 'solid' as EdgeStyleType,
-    animated: false,
-  },
-  {
-    id: 'dividende',
-    label: 'Remontée dividendes',
-    color: '#6366F1',
-    style: 'dashed' as EdgeStyleType,
-    animated: true,
-  },
-  {
-    id: 'reinvest',
-    label: 'Réinvestissement',
-    color: '#F59E0B',
-    style: 'dotted' as EdgeStyleType,
-    animated: true,
-  },
-  {
-    id: 'loyer',
-    label: 'Loyer / Redevance',
-    color: '#8B5CF6',
-    style: 'solid' as EdgeStyleType,
-    animated: false,
-  },
-]
-
-const COLOR_SWATCHES = [
-  '#10B981', // Émeraude
-  '#3B82F6', // Bleu
-  '#6366F1', // Indigo
-  '#8B5CF6', // Violet
-  '#F59E0B', // Ambre
-  '#EF4444', // Rouge
-  '#EC4899', // Rose
-  '#64748B', // Ardoise
-]
-
-const formatCurrency = (val: number) =>
-  new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'EUR',
-    maximumFractionDigits: 0,
-  }).format(val)
-
 const getStrokeDasharray = (style: EdgeStyleType): string | undefined => {
   if (style === 'dashed') return '6 6'
   if (style === 'dotted') return '2 4'
   return undefined
 }
 
-// --- Custom Node avec 4 points d'ancrage (1 sur chaque côté) ---
-
 const handleBaseClass =
-  '!w-3 !h-3 !bg-indigo-500 !border-2 !border-white dark:!border-slate-900 hover:!scale-125 transition-transform'
+  '!w-2.5 !h-2.5 !bg-indigo-500 !border-2 !border-white dark:!border-slate-900 hover:!scale-125 transition-transform'
+
+// --- Carte acteur minimaliste : Nom + Badge type + 1 chiffre clé ---
 
 const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
   const {
@@ -165,20 +120,19 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
     category,
     badge,
     amount,
-    subtitle,
-    tag,
     isDark,
     isActive,
+    isSimulation,
     onSelect,
     onEdit,
   } = data
 
   const badgeColors: Record<ActorCategory, string> = {
-    holding: 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]',
-    company: 'bg-[#E0E7FF] text-[#3730A3] border-[#C7D2FE]',
-    asset: 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0]',
+    holding: 'bg-amber-100 text-amber-800 border-amber-200',
+    company: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    asset: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     person: 'bg-purple-100 text-purple-800 border-purple-200',
-    client: 'bg-amber-100 text-amber-800 border-amber-200',
+    client: 'bg-sky-100 text-sky-800 border-sky-200',
     etat: 'bg-rose-100 text-rose-800 border-rose-200',
   }
 
@@ -188,36 +142,36 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
         ? 'ring-2 ring-amber-400 border-amber-300'
         : category === 'asset'
           ? 'ring-2 ring-emerald-500 border-emerald-400'
-          : 'ring-2 ring-indigo-500 border-indigo-400'
+          : category === 'etat'
+            ? 'ring-2 ring-rose-500 border-rose-400'
+            : 'ring-2 ring-indigo-500 border-indigo-400'
       : isDark
-        ? 'border-slate-700'
-        : 'border-slate-200'
+        ? 'border-slate-700/90 hover:border-slate-600'
+        : 'border-slate-200 hover:border-slate-300'
 
   const renderIcon = () => {
     if (category === 'holding')
-      return (
-        <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
-      )
+      return <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
     if (category === 'asset')
-      return <Home size={14} className="text-emerald-500" />
+      return <Home size={13} className="text-emerald-500 shrink-0" />
     if (category === 'person')
-      return <User size={14} className="text-purple-500" />
+      return <User size={13} className="text-purple-500 shrink-0" />
     if (category === 'client')
-      return <Zap size={14} className="text-amber-500" />
+      return <Zap size={13} className="text-sky-500 shrink-0" />
     if (category === 'etat')
-      return <Landmark size={14} className="text-rose-500" />
-    return <Building2 size={14} className="text-indigo-500" />
+      return <Landmark size={13} className="text-rose-500 shrink-0" />
+    return <Building2 size={13} className="text-indigo-500 shrink-0" />
   }
 
   return (
     <div
       onClick={onSelect}
-      className={`group relative min-w-[210px] max-w-[260px] p-4 rounded-3xl border backdrop-blur-xl shadow-lg transition-all cursor-grab active:cursor-grabbing ${ringClass} ${isDark
-        ? 'bg-slate-900/95 text-white'
-        : 'bg-white/95 text-slate-800'
-        }`}
+      className={`group relative min-w-[185px] max-w-[230px] px-4 py-3 rounded-2xl border backdrop-blur-md shadow-md transition-all cursor-pointer ${ringClass} ${
+        isDark
+          ? 'bg-slate-900/95 text-white'
+          : 'bg-white/95 text-slate-800'
+      }`}
     >
-      {/* 4 points de connexion : Haut, Droite, Bas, Gauche */}
       <Handle
         id="top"
         type="source"
@@ -243,20 +197,22 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
         className={handleBaseClass}
       />
 
-      <div className="flex items-center justify-between gap-2 mb-1">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           {renderIcon()}
-          <h4 className="text-xs font-bold leading-tight break-words line-clamp-2" title={label}>{label}</h4>
+          <h4 className="text-xs font-bold truncate" title={label}>
+            {label}
+          </h4>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {onEdit && (
+          {!isSimulation && onEdit && (
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
                 onEdit()
               }}
-              title="Modifier ou supprimer ce bloc"
+              title="Modifier ce bloc"
               className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-opacity cursor-pointer"
             >
               <Pencil size={11} />
@@ -271,61 +227,66 @@ const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({ data, selected }) => {
       </div>
 
       {typeof amount === 'number' && (
-        <p className="text-lg font-extrabold my-1 font-mono">
-          {category === 'client'
-            ? `+${formatCurrency(amount)}`
-            : formatCurrency(amount)}
+        <p
+          className={`text-base font-extrabold mt-2 font-mono tracking-tight ${
+            category === 'etat'
+              ? 'text-rose-500'
+              : category === 'client'
+                ? 'text-emerald-500'
+                : ''
+          }`}
+        >
+          {category === 'client' ? `+${formatEuros(amount)}` : formatEuros(amount)}
         </p>
-      )}
-
-      {(subtitle || tag) && (
-        <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-1.5 mt-1.5">
-          <span className="min-w-0 break-words line-clamp-2" title={subtitle}>{subtitle}</span>
-          {tag && (
-            <span className="text-indigo-500 dark:text-indigo-400 font-semibold shrink-0">
-              {tag}
-            </span>
-          )}
-        </div>
       )}
     </div>
   )
 }
 
-// Défini hors du composant pour éviter les re-renders inutiles de React Flow
 const nodeTypes = { actor: ActorNode }
 
 function serializeNodes(rfNodes: ActorNodeType[]): ArborescenceNode[] {
-  return rfNodes.map((n) => ({
-    id: n.id,
-    position: {
-      x: Math.round(n.position.x),
-      y: Math.round(n.position.y),
-    },
-    label: n.data.label,
-    category: n.data.category,
-    badge: n.data.badge,
-    amount: n.data.amount,
-    subtitle: n.data.subtitle,
-    tag: n.data.tag,
-    entityId: n.data.entityId,
-  }))
+  return rfNodes
+    .filter((n) => n.id !== ETAT_NODE_ID)
+    .map((n) => ({
+      id: n.id,
+      position: {
+        x: Math.round(n.position.x),
+        y: Math.round(n.position.y),
+      },
+      label: n.data.label,
+      category: n.data.category,
+      badge: n.data.badge,
+      amount: n.data.amount,
+      subtitle: n.data.subtitle,
+      tag: n.data.tag,
+      entityId: n.data.entityId,
+    }))
 }
 
 function serializeEdges(rfEdges: FlowEdgeType[]): ArborescenceEdge[] {
-  return rfEdges.map((e) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    sourceHandle: e.sourceHandle ?? undefined,
-    targetHandle: e.targetHandle ?? undefined,
-    flowType: e.data?.flowType || 'Flux',
-    amount: e.data?.amount || undefined,
-    color: e.data?.color || '#6366F1',
-    lineStyle: e.data?.lineStyle || 'solid',
-    curveType: e.data?.curveType || 'default',
-    animated: e.data?.animated ?? true,
-  }))
+  return rfEdges
+    .filter((e) => !e.id.startsWith('sim-tax-'))
+    .map((e) => ({
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      sourceHandle: e.sourceHandle ?? undefined,
+      targetHandle: e.targetHandle ?? undefined,
+      edgeKind: e.data?.edgeKind,
+      flowType: e.data?.flowType || 'DIVIDENDES',
+      inputMode: e.data?.inputMode,
+      numericAmount: e.data?.numericAmount,
+      holdingPercent: e.data?.holdingPercent,
+      holdingYears: e.data?.holdingYears,
+      taxOption: e.data?.taxOption,
+      ruleOverrides: e.data?.ruleOverrides,
+      amount: e.data?.amount || undefined,
+      color: e.data?.color || '#6366F1',
+      lineStyle: e.data?.lineStyle || 'solid',
+      curveType: e.data?.curveType || 'default',
+      animated: e.data?.animated ?? true,
+    }))
 }
 
 // --- Composant interne React Flow ---
@@ -345,14 +306,18 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     arborescenceVersion,
     isSavingArborescence,
     persistArborescence,
+    resetArborescence,
     apiError,
-    vueFlux,
-    simulationFlux,
-    flowModel,
-    setFicheAssocieId,
+    graphViewMode,
+    scenarioParams,
+    simulationResult,
+    setInspectedItem,
+    fiscalRules,
   } = useCompany()
-  const vueSimulee = vueFlux === 'simulee'
+
+  const isSimulation = graphViewMode === 'simulation'
   const isDark = theme === 'dark'
+  const [showMiniMap, setShowMiniMap] = useState(false)
 
   const selectEntity = useCallback(
     (id?: string) => {
@@ -365,6 +330,21 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     [entities, setActiveEntityId, onSelectNode]
   )
 
+  const formatEditionLabel = useCallback((config: FlowEdgeData): string => {
+    if (config.edgeKind === 'ownership') {
+      return `Détention • ${config.holdingPercent ?? 0} %`
+    }
+    const ft = inferFlowTypeFromLegacyLabel(config.flowType)
+    const shortLabel = FLOW_TYPE_META[ft]?.shortLabel ?? config.flowType
+    if (config.inputMode === 'FIXED' && config.numericAmount) {
+      return `${shortLabel} • ${formatEuros(config.numericAmount)}`
+    }
+    if (config.inputMode === 'PERCENT_OF_PROFIT' && config.numericAmount) {
+      return `${shortLabel} • ${config.numericAmount} %`
+    }
+    return shortLabel
+  }, [])
+
   const buildStyledEdge = useCallback(
     (
       id: string,
@@ -372,7 +352,10 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       target: string,
       sourceHandle: string | null | undefined,
       targetHandle: string | null | undefined,
-      config: FlowEdgeData
+      config: FlowEdgeData,
+      labelOverride?: string,
+      strokeWidth = 2.2,
+      opacity = 1
     ): FlowEdgeType => ({
       id,
       source,
@@ -381,9 +364,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       targetHandle: targetHandle || undefined,
       type: config.curveType,
       animated: config.animated,
-      label: config.amount
-        ? `${config.flowType} • ${config.amount}`
-        : config.flowType,
+      label: labelOverride ?? formatEditionLabel(config),
       labelStyle: {
         fill: isDark ? '#F8FAFC' : '#1E293B',
         fontWeight: 600,
@@ -391,26 +372,27 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       },
       labelBgStyle: {
         fill: isDark ? '#0F172A' : '#FFFFFF',
-        fillOpacity: 0.9,
+        fillOpacity: 0.92,
         stroke: config.color,
         strokeWidth: 1,
       },
       labelBgPadding: [8, 4],
-      labelBgBorderRadius: 12,
+      labelBgBorderRadius: 10,
       style: {
         stroke: config.color,
-        strokeWidth: 2.5,
+        strokeWidth,
         strokeDasharray: getStrokeDasharray(config.lineStyle),
+        opacity,
       },
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: config.color,
-        width: 18,
-        height: 18,
+        width: 16,
+        height: 16,
       },
       data: config,
     }),
-    [isDark]
+    [formatEditionLabel, isDark]
   )
 
   // --- État édition d'un bloc existant ---
@@ -418,22 +400,18 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
   const [editNodeLabel, setEditNodeLabel] = useState('')
   const [editNodeBadge, setEditNodeBadge] = useState('')
   const [editNodeAmount, setEditNodeAmount] = useState('')
-  const [editNodeSubtitle, setEditNodeSubtitle] = useState('')
 
-  const openEditNodeModal = useCallback((node: ArborescenceNode | ActorNodeType) => {
-    const isRfNode = 'data' in node
-    const id = node.id
-    const label = isRfNode ? node.data.label : node.label
-    const badge = isRfNode ? node.data.badge : node.badge
-    const amount = isRfNode ? node.data.amount : node.amount
-    const subtitle = isRfNode ? node.data.subtitle : node.subtitle
-
-    setEditingNodeId(id)
-    setEditNodeLabel(label)
-    setEditNodeBadge(badge)
-    setEditNodeAmount(typeof amount === 'number' ? String(amount) : '')
-    setEditNodeSubtitle(subtitle || '')
-  }, [])
+  const openEditNodeModal = useCallback(
+    (node: ArborescenceNode | ActorNodeType) => {
+      const isRfNode = 'data' in node
+      setEditingNodeId(node.id)
+      setEditNodeLabel(isRfNode ? node.data.label : node.label)
+      setEditNodeBadge(isRfNode ? node.data.badge : node.badge)
+      const amt = isRfNode ? node.data.amount : node.amount
+      setEditNodeAmount(typeof amt === 'number' ? String(amt) : '')
+    },
+    []
+  )
 
   const hydrateNodes = useCallback(
     (savedNodes: ArborescenceNode[]): ActorNodeType[] =>
@@ -465,12 +443,16 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
             isActive: Boolean(
               linkedEntity && activeEntity?.id === linkedEntity.id
             ),
-            onSelect:
-              sn.category === 'person'
-                ? () => setFicheAssocieId(sn.id)
-                : linkedEntity
-                  ? () => selectEntity(linkedEntity.id)
-                  : undefined,
+            isSimulation,
+            onSelect: () => {
+              if (isSimulation) {
+                setInspectedItem({ kind: 'actor', id: sn.id })
+              } else if (linkedEntity) {
+                selectEntity(linkedEntity.id)
+              } else {
+                setInspectedItem({ kind: 'actor', id: sn.id })
+              }
+            },
             onEdit:
               sn.id === 'client-input'
                 ? undefined
@@ -482,9 +464,10 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       activeEntity?.id,
       entities,
       isDark,
+      isSimulation,
       openEditNodeModal,
       selectEntity,
-      setFicheAssocieId,
+      setInspectedItem,
       simulationAmount,
     ]
   )
@@ -499,7 +482,14 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
           se.sourceHandle,
           se.targetHandle,
           {
+            edgeKind: se.edgeKind,
             flowType: se.flowType,
+            inputMode: se.inputMode,
+            numericAmount: se.numericAmount,
+            holdingPercent: se.holdingPercent,
+            holdingYears: se.holdingYears,
+            taxOption: se.taxOption,
+            ruleOverrides: se.ruleOverrides,
             amount: se.amount,
             color: se.color,
             lineStyle: se.lineStyle,
@@ -518,14 +508,12 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     hydrateEdges(arborescenceEdges)
   )
 
-  // Re-hydrate full graph when loaded from Nextcloud, reset, or when a new company entity is added
   useEffect(() => {
     setNodes(hydrateNodes(arborescenceNodes))
     setEdges(hydrateEdges(arborescenceEdges))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arborescenceVersion])
 
-  // Keep visual props (theme, active entity ring, simulation amount) fresh without losing positions
   useEffect(() => {
     setNodes((currNodes) =>
       currNodes.map((node) => {
@@ -545,15 +533,19 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                   ? linkedEntity.revolutBalance
                   : node.data.amount,
             isDark,
+            isSimulation,
             isActive: Boolean(
               linkedEntity && activeEntity?.id === linkedEntity.id
             ),
-            onSelect:
-              node.data.category === 'person'
-                ? () => setFicheAssocieId(node.id)
-                : linkedEntity
-                  ? () => selectEntity(linkedEntity.id)
-                  : undefined,
+            onSelect: () => {
+              if (isSimulation) {
+                setInspectedItem({ kind: 'actor', id: node.id })
+              } else if (linkedEntity) {
+                selectEntity(linkedEntity.id)
+              } else {
+                setInspectedItem({ kind: 'actor', id: node.id })
+              }
+            },
             onEdit:
               node.id === 'client-input'
                 ? undefined
@@ -567,13 +559,13 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       currEdges.map((edge) =>
         edge.data
           ? buildStyledEdge(
-            edge.id,
-            edge.source,
-            edge.target,
-            edge.sourceHandle,
-            edge.targetHandle,
-            edge.data
-          )
+              edge.id,
+              edge.source,
+              edge.target,
+              edge.sourceHandle,
+              edge.targetHandle,
+              edge.data
+            )
           : edge
       )
     )
@@ -582,10 +574,11 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     buildStyledEdge,
     entities,
     isDark,
+    isSimulation,
     openEditNodeModal,
     selectEntity,
     setEdges,
-    setFicheAssocieId,
+    setInspectedItem,
     setNodes,
     simulationAmount,
   ])
@@ -598,22 +591,22 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
   >('company')
   const [newActorBadge, setNewActorBadge] = useState('SAS')
   const [newActorAmount, setNewActorAmount] = useState('')
-  const [newActorSubtitle, setNewActorSubtitle] = useState('')
   const [syncAsCompanyFolder, setSyncAsCompanyFolder] = useState(true)
   const [isCreatingActor, setIsCreatingActor] = useState(false)
-  // Échec de création sur Nextcloud : la fenêtre reste ouverte avec l'explication
   const [erreurCreation, setErreurCreation] = useState<string | null>(null)
 
-  // Modèle de structure (holding mère-fille, SCI, compte perso…) pour une entreprise créée sur Nextcloud
   const [acteurModeleId, setActeurModeleId] = useState('sas-operationnelle')
-  const [acteurReglesExclues, setActeurReglesExclues] = useState<Set<string>>(new Set())
+  const [acteurReglesExclues, setActeurReglesExclues] = useState<Set<string>>(
+    new Set()
+  )
   const [acteurMontant, setActeurMontant] = useState('100000')
   const [acteurTmi, setActeurTmi] = useState(0.3)
   const acteurModele = MODELES_STRUCTURE.find((m) => m.id === acteurModeleId)
   const acteurParametres = {
     montant: parseFloat(acteurMontant) || 0,
     tmi: acteurTmi,
-    capital: parseFloat(newActorAmount) || acteurModele?.capitalParDefaut || 0,
+    capital:
+      parseFloat(newActorAmount) || acteurModele?.capitalParDefaut || 0,
   }
   const avecModele = newActorCategory === 'company' && syncAsCompanyFolder
   const choisirModeleActeur = (m: ModeleStructure | null) => {
@@ -632,111 +625,58 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       return suivant
     })
 
-  // --- États Modale de liaison (création ou édition) ---
+  // --- États Modale de liaison typée ---
   const [pendingConnection, setPendingConnection] = useState<Connection | null>(
     null
   )
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null)
-  const [edgeFlowType, setEdgeFlowType] = useState(FLOW_PRESETS[0].label)
-  const [edgeAmount, setEdgeAmount] = useState('')
-  const [edgeColor, setEdgeColor] = useState(FLOW_PRESETS[0].color)
-  const [edgeLineStyle, setEdgeLineStyle] = useState<EdgeStyleType>('solid')
-  const [edgeCurveType, setEdgeCurveType] = useState<EdgeCurveType>('default')
-  const [edgeAnimated, setEdgeAnimated] = useState(true)
-
-  const isEdgeModalOpen = pendingConnection !== null || editingEdgeId !== null
-
-  const openEdgeModalForConnection = useCallback((connection: Connection) => {
-    setEditingEdgeId(null)
-    setPendingConnection(connection)
-    setEdgeFlowType(FLOW_PRESETS[0].label)
-    setEdgeAmount('')
-    setEdgeColor(FLOW_PRESETS[0].color)
-    setEdgeLineStyle(FLOW_PRESETS[0].style)
-    setEdgeCurveType('default')
-    setEdgeAnimated(FLOW_PRESETS[0].animated)
-  }, [])
-
-  const openEdgeModalForEdit = useCallback(
-    (_: React.MouseEvent, edge: FlowEdgeType) => {
-      if (edge.id.startsWith('parts-') || edge.id.startsWith('flux-')) return
-      setPendingConnection(null)
-      setEditingEdgeId(edge.id)
-      setEdgeFlowType(edge.data?.flowType || 'Flux')
-      setEdgeAmount(edge.data?.amount || '')
-      setEdgeColor(edge.data?.color || '#6366F1')
-      setEdgeLineStyle(edge.data?.lineStyle || 'solid')
-      setEdgeCurveType(edge.data?.curveType || 'default')
-      setEdgeAnimated(edge.data?.animated ?? true)
-    },
-    []
-  )
 
   const closeEdgeModal = () => {
     setPendingConnection(null)
     setEditingEdgeId(null)
   }
 
-  const handleNodeDragStop = useCallback(
-    (_event: unknown, draggedNode: ActorNodeType) => {
-      const updatedNodes = nodes.map((n) =>
-        n.id === draggedNode.id ? { ...n, position: draggedNode.position } : n
-      )
-      setNodes(updatedNodes)
-      persistArborescence(
-        serializeNodes(updatedNodes),
-        serializeEdges(edges),
-        undefined,
-        false
-      )
+  const handleConnect = useCallback((connection: Connection) => {
+    if (!connection.source || !connection.target) return
+    setEditingEdgeId(null)
+    setPendingConnection(connection)
+  }, [])
+
+  const handleEdgeClick = useCallback(
+    (_: React.MouseEvent, edge: FlowEdgeType) => {
+      if (isSimulation) {
+        if (edge.id.startsWith('sim-tax-') && edge.data?.inspectActorId) {
+          setInspectedItem({ kind: 'actor', id: edge.data.inspectActorId })
+        } else if (edge.data?.edgeKind !== 'ownership') {
+          setInspectedItem({ kind: 'edge', id: edge.id })
+        }
+        return
+      }
+      setPendingConnection(null)
+      setEditingEdgeId(edge.id)
     },
-    [edges, nodes, persistArborescence, setNodes]
+    [isSimulation, setInspectedItem]
   )
 
-  const handleNodesDelete = useCallback(
-    (deletedNodes: ActorNodeType[]) => {
-      const deletedIds = new Set(deletedNodes.map((n) => n.id))
-      const nextNodes = nodes.filter((n) => !deletedIds.has(n.id))
-      const nextEdges = edges.filter(
-        (e) => !deletedIds.has(e.source) && !deletedIds.has(e.target)
-      )
-      persistArborescence(
-        serializeNodes(nextNodes),
-        serializeEdges(nextEdges),
-        undefined,
-        true
-      )
-    },
-    [edges, nodes, persistArborescence]
-  )
-
-  const handleEdgesDelete = useCallback(
-    (deletedEdges: FlowEdgeType[]) => {
-      const deletedIds = new Set(deletedEdges.map((e) => e.id))
-      const nextEdges = edges.filter((e) => !deletedIds.has(e.id))
-      persistArborescence(
-        serializeNodes(nodes),
-        serializeEdges(nextEdges),
-        undefined,
-        true
-      )
-    },
-    [edges, nodes, persistArborescence]
-  )
-
-  const handleSaveEdge = (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSaveLinkModal = (result: FlowLinkFormResult) => {
     const config: FlowEdgeData = {
-      flowType: edgeFlowType.trim() || 'Flux',
-      amount: edgeAmount.trim() || undefined,
-      color: edgeColor,
-      lineStyle: edgeLineStyle,
-      curveType: edgeCurveType,
-      animated: edgeAnimated,
+      edgeKind: result.edgeKind,
+      flowType: result.flowType,
+      inputMode: result.inputMode,
+      numericAmount: result.numericAmount,
+      holdingPercent: result.holdingPercent,
+      holdingYears: result.holdingYears,
+      taxOption: result.taxOption,
+      ruleOverrides: result.ruleOverrides,
+      amount: result.amount,
+      color: result.color,
+      lineStyle: result.lineStyle,
+      curveType: result.curveType,
+      animated: result.animated,
     }
 
     let nextEdges = edges
-    if (pendingConnection) {
+    if (pendingConnection && pendingConnection.source && pendingConnection.target) {
       const id = `edge-${Date.now()}`
       const newEdge = buildStyledEdge(
         id,
@@ -752,13 +692,13 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
       nextEdges = edges.map((ed) =>
         ed.id === editingEdgeId
           ? buildStyledEdge(
-            ed.id,
-            ed.source,
-            ed.target,
-            ed.sourceHandle,
-            ed.targetHandle,
-            config
-          )
+              ed.id,
+              ed.source,
+              ed.target,
+              ed.sourceHandle,
+              ed.targetHandle,
+              config
+            )
           : ed
       )
       setEdges(nextEdges)
@@ -786,15 +726,63 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     closeEdgeModal()
   }
 
+  const handleNodeDragStop = useCallback(
+    (_event: unknown, draggedNode: ActorNodeType) => {
+      if (draggedNode.id === ETAT_NODE_ID) return
+      const updatedNodes = nodes.map((n) =>
+        n.id === draggedNode.id ? { ...n, position: draggedNode.position } : n
+      )
+      setNodes(updatedNodes)
+      persistArborescence(
+        serializeNodes(updatedNodes),
+        serializeEdges(edges),
+        undefined,
+        false
+      )
+    },
+    [edges, nodes, persistArborescence, setNodes]
+  )
+
+  const handleNodesDelete = useCallback(
+    (deletedNodes: ActorNodeType[]) => {
+      if (isSimulation) return
+      const deletedIds = new Set(deletedNodes.map((n) => n.id))
+      const nextNodes = nodes.filter((n) => !deletedIds.has(n.id))
+      const nextEdges = edges.filter(
+        (e) => !deletedIds.has(e.source) && !deletedIds.has(e.target)
+      )
+      persistArborescence(
+        serializeNodes(nextNodes),
+        serializeEdges(nextEdges),
+        undefined,
+        true
+      )
+    },
+    [edges, isSimulation, nodes, persistArborescence]
+  )
+
+  const handleEdgesDelete = useCallback(
+    (deletedEdges: FlowEdgeType[]) => {
+      if (isSimulation) return
+      const deletedIds = new Set(deletedEdges.map((e) => e.id))
+      const nextEdges = edges.filter((e) => !deletedIds.has(e.id))
+      persistArborescence(
+        serializeNodes(nodes),
+        serializeEdges(nextEdges),
+        undefined,
+        true
+      )
+    },
+    [edges, isSimulation, nodes, persistArborescence]
+  )
+
   const fermerAjoutActeur = () => {
     setNewActorName('')
     setNewActorAmount('')
-    setNewActorSubtitle('')
     setErreurCreation(null)
     setIsAddActorOpen(false)
   }
 
-  /** Ajoute le bloc au graphe seulement, sans créer de société sur Nextcloud. */
   const ajouterNoeudLocal = () => {
     const parsedAmount = newActorAmount ? Number(newActorAmount) : undefined
     const id = `actor-${Date.now()}`
@@ -810,18 +798,24 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         category: newActorCategory,
         badge:
           newActorBadge.trim() ||
-          (newActorCategory === 'asset' ? 'Bien' : 'Société'),
+          (newActorCategory === 'asset'
+            ? 'SCI'
+            : newActorCategory === 'person'
+              ? 'Dirigeant'
+              : 'SAS'),
         amount: Number.isFinite(parsedAmount) ? parsedAmount : undefined,
-        subtitle:
-          newActorSubtitle.trim() ||
-          (newActorCategory === 'asset' ? 'Bien possédé' : 'Acteur du groupe'),
         isDark,
       },
     }
     newNode.data.onEdit = () => openEditNodeModal(newNode)
     const nextNodes = [...nodes, newNode]
     setNodes(nextNodes)
-    persistArborescence(serializeNodes(nextNodes), serializeEdges(edges), undefined, true)
+    persistArborescence(
+      serializeNodes(nextNodes),
+      serializeEdges(edges),
+      undefined,
+      true
+    )
     fermerAjoutActeur()
   }
 
@@ -829,8 +823,8 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     e.preventDefault()
     if (!newActorName.trim() || isCreatingActor) return
     setErreurCreation(null)
-
     setIsCreatingActor(true)
+
     const parsedAmount = newActorAmount ? Number(newActorAmount) : undefined
     const validAmount = Number.isFinite(parsedAmount) ? parsedAmount : undefined
     const pos = {
@@ -856,7 +850,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         const created = await createEntity(
           newActorName.trim(),
           resolvedType,
-          'Marc Delattre',
+          'Dirigeant',
           validAmount ?? 50000,
           acteurModele
             ? (acteurModele.taxRegime as TaxRegime)
@@ -865,7 +859,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
               : 'IS Standard',
           '',
           validAmount ?? 20000,
-          newActorSubtitle.trim() || acteurModele?.accroche,
+          acteurModele?.accroche,
           optionsDeCreation(acteurModele, acteurReglesExclues, acteurParametres)
         )
 
@@ -886,9 +880,6 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                       : 'company',
               badge: newActorBadge.trim() || created.type,
               amount: created.revolutBalance,
-              subtitle:
-                newActorSubtitle.trim() ||
-                `${created.taxRegime} : ${created.taxRate}%`,
               entityId: created.id,
               isDark,
               isActive: true,
@@ -909,7 +900,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
           setErreurCreation(
             apiError
               ? `La société n'a pas pu être créée : ${apiError}`
-              : "La société n'a pas pu être créée sur Nextcloud (voir le message d'erreur)."
+              : "La société n'a pas pu être créée sur Nextcloud."
           )
         }
       } else {
@@ -923,20 +914,19 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
   const handleSaveEditedNode = (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingNodeId || !editNodeLabel.trim()) return
-
-    const parsedAmount = editNodeAmount !== '' ? Number(editNodeAmount) : undefined
+    const parsedAmount =
+      editNodeAmount !== '' ? Number(editNodeAmount) : undefined
     const nextNodes = nodes.map((n) =>
       n.id === editingNodeId
         ? {
-          ...n,
-          data: {
-            ...n.data,
-            label: editNodeLabel.trim(),
-            badge: editNodeBadge.trim() || n.data.badge,
-            amount: Number.isFinite(parsedAmount) ? parsedAmount : undefined,
-            subtitle: editNodeSubtitle.trim() || undefined,
-          },
-        }
+            ...n,
+            data: {
+              ...n.data,
+              label: editNodeLabel.trim(),
+              badge: editNodeBadge.trim() || n.data.badge,
+              amount: Number.isFinite(parsedAmount) ? parsedAmount : undefined,
+            },
+          }
         : n
     )
     setNodes(nextNodes)
@@ -966,374 +956,367 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     setEditingNodeId(null)
   }
 
-  // Le bloc « État » n'existe qu'à l'affichage : on garde nous-mêmes ses dimensions mesurées,
-  // sinon React Flow le laisse masqué et n'affiche pas les flèches qui y arrivent.
-  const [etatMesure, setEtatMesure] = useState<{ width: number; height: number } | undefined>()
+  // Mesure du nœud virtuel État pour un rendu fiable des flèches
+  const [etatMesure, setEtatMesure] = useState<
+    { width: number; height: number } | undefined
+  >()
   const handleNodesChange = useCallback(
     (changes: NodeChangeset<ActorNodeType>) => {
-      const etat = changes.getForNode(ETAT_NODE_ID)
-      for (const c of etat) if (c.type === 'dimensions' && c.dimensions) setEtatMesure(c.dimensions)
-      if (etat.length) changes.removeForNode(ETAT_NODE_ID)
+      const etatChanges = changes.getForNode(ETAT_NODE_ID)
+      for (const c of etatChanges) {
+        if (c.type === 'dimensions' && c.dimensions) {
+          setEtatMesure(c.dimensions)
+        }
+      }
+      if (etatChanges.length) changes.removeForNode(ETAT_NODE_ID)
       onNodesChange(changes)
     },
     [onNodesChange]
   )
 
-  // --- Affichage : parts (vue neutre) ou argent qui circule (vue simulée), jamais enregistrés ---
-  const affichage = useMemo(() => {
-    const centre = (id: string, liste: ActorNodeType[]) => {
-      const n = liste.find((x) => x.id === id)
-      return n ? { x: n.position.x + 115, y: n.position.y + 55 } : null
-    }
-    const poignees = (a: { x: number; y: number }, b: { x: number; y: number }) => {
-      const dx = b.x - a.x
-      const dy = b.y - a.y
-      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? ['right', 'left'] : ['left', 'right']
-      return dy > 0 ? ['bottom', 'top'] : ['top', 'bottom']
+  // --- Construction de la vue (Édition ou Simulation) ---
+  const displayGraph = useMemo(() => {
+    if (!isSimulation) {
+      return { nodes, edges }
     }
 
-    // Deux blocs reliés par plusieurs liens : un seul tracé, sinon les étiquettes se superposent
-    const paire = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
-
-    // Placement des étiquettes : position estimée au milieu du lien, et changement de côté
-    // (sortie par le haut, le bas, la gauche ou la droite) si elle tombe sur une autre étiquette
-    type Cote = 'top' | 'bottom' | 'left' | 'right'
-    const boite = (id: string, liste: ActorNodeType[]) => {
-      const n = liste.find((x) => x.id === id)
-      return n
-        ? { x: n.position.x, y: n.position.y, w: n.measured?.width ?? 230, h: n.measured?.height ?? 110 }
-        : null
-    }
-    const pointDe = (b: { x: number; y: number; w: number; h: number }, c: string) =>
-      c === 'left'
-        ? { x: b.x, y: b.y + b.h / 2 }
-        : c === 'right'
-          ? { x: b.x + b.w, y: b.y + b.h / 2 }
-          : c === 'top'
-            ? { x: b.x + b.w / 2, y: b.y }
-            : { x: b.x + b.w / 2, y: b.y + b.h }
-    const milieu = (src: string, tgt: string, sh: string, th: string, liste: ActorNodeType[]) => {
-      const a = boite(src, liste)
-      const b = boite(tgt, liste)
-      if (!a || !b) return null
-      const p = pointDe(a, sh)
-      const q = pointDe(b, th)
-      const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
-      if (sh === th) {
-        // Lien en « crochet » (smoothstep) : il passe à 20 px au-delà du côté choisi
-        if (sh === 'top') m.y = Math.min(p.y, q.y) - 20
-        if (sh === 'bottom') m.y = Math.max(p.y, q.y) + 20
-        if (sh === 'left') m.x = Math.min(p.x, q.x) - 20
-        if (sh === 'right') m.x = Math.max(p.x, q.x) + 20
-      }
-      return m
-    }
-    const occupees: { x: number; y: number; w: number; h: number }[] = []
-    const largeur = (texte: string) => texte.length * 6.2 + 20
-    const libre = (m: { x: number; y: number }, w: number) =>
-      occupees.every((o) => Math.abs(o.x - m.x) >= (o.w + w) / 2 + 4 || Math.abs(o.y - m.y) >= (o.h + 22) / 2 + 4)
-    /** Les blocs eux-mêmes : une étiquette ne doit pas tomber dessus. */
-    const reserverBlocs = (liste: ActorNodeType[]) => {
-      for (const n of liste) {
-        const b = boite(n.id, liste)
-        if (b) occupees.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, w: b.w, h: b.h })
-      }
-    }
-    const reserver = (m: { x: number; y: number }, w: number) => occupees.push({ x: m.x, y: m.y, w, h: 22 })
-    /** Choisit les côtés de sortie et d'arrivée d'un lien pour que son étiquette ne recouvre rien. */
-    const placer = (src: string, tgt: string, texte: string, liste: ActorNodeType[]) => {
-      const a = centre(src, liste)
-      const b = centre(tgt, liste)
-      if (!a || !b) return null
-      const w = largeur(texte)
-      const [sh, th] = poignees(a, b) as [Cote, Cote]
-      const options: [Cote, Cote, EdgeCurveType][] = [
-        [sh, th, 'default'],
-        ['top', 'top', 'smoothstep'],
-        ['bottom', 'bottom', 'smoothstep'],
-        ['left', 'left', 'smoothstep'],
-        ['right', 'right', 'smoothstep'],
-      ]
-      for (const [s1, t1, courbe] of options) {
-        const m = milieu(src, tgt, s1, t1, liste)
-        if (m && libre(m, w)) {
-          reserver(m, w)
-          return { sh: s1, th: t1, courbe }
+    const simNodes: ActorNodeType[] = nodes.map((n) => {
+      const account = simulationResult.accountsByActorId[n.id]
+      if (n.id === 'client-input') {
+        return {
+          ...n,
+          data: {
+            ...n.data,
+            amount: scenarioParams.globalRevenue ?? simulationAmount,
+            isSimulation: true,
+            onSelect: () => setInspectedItem({ kind: 'actor', id: n.id }),
+          },
         }
       }
-      const m = milieu(src, tgt, sh, th, liste)
-      if (m) reserver(m, w)
-      return { sh, th, courbe: 'default' as EdgeCurveType }
+      return {
+        ...n,
+        data: {
+          ...n.data,
+          amount: account ? account.tresorerieNette : n.data.amount,
+          isSimulation: true,
+          onSelect: () => setInspectedItem({ kind: 'actor', id: n.id }),
+        },
+      }
+    })
+
+    const hasEtat = simulationResult.etatNode.total > 0
+    const allNodes: ActorNodeType[] = [...simNodes]
+    if (hasEtat) {
+      const maxY = nodes.reduce((m, n) => Math.max(m, n.position.y), 0)
+      const avgX = nodes.length
+        ? nodes.reduce((sum, n) => sum + n.position.x, 0) / nodes.length
+        : 320
+      allNodes.push({
+        id: ETAT_NODE_ID,
+        type: 'actor',
+        position: { x: avgX, y: maxY + 200 },
+        draggable: false,
+        selectable: true,
+        measured: etatMesure,
+        data: {
+          label: 'État & URSSAF',
+          category: 'etat',
+          badge: 'Fisc',
+          amount: simulationResult.etatNode.total,
+          isDark,
+          isSimulation: true,
+          onSelect: () => setInspectedItem({ kind: 'actor', id: ETAT_NODE_ID }),
+        },
+      })
     }
 
-    if (!vueSimulee) {
-      // Les parts s'ajoutent à l'étiquette d'un lien déjà dessiné entre les deux blocs
-      const manuels = new Set(edges.map((e) => paire(e.source, e.target)))
-      const annotations = new Map<string, string[]>()
-      const partsEdges: FlowEdgeType[] = []
-      const dejaTraces = new Set<string>()
-      for (const [societe, detenteurs] of Object.entries(flowModel.parts)) {
-        for (const [holder, pct] of Object.entries(detenteurs)) {
-          const a = centre(holder, nodes)
-          const b = centre(societe, nodes)
-          if (!a || !b || !(pct > 0)) continue
-          const texte = `Détient ${pct.toLocaleString('fr-FR')} %`
-          const k = paire(holder, societe)
-          if (manuels.has(k)) {
-            annotations.set(k, [...(annotations.get(k) ?? []), texte])
-            continue
-          }
-          if (dejaTraces.has(k)) continue
-          dejaTraces.add(k)
-          const [sh, th] = poignees(a, b)
-          partsEdges.push({
-            ...buildStyledEdge(`parts-${holder}-${societe}`, holder, societe, sh, th, {
-              flowType: texte,
-              color: '#94A3B8',
+    const fluxResultById = new Map(
+      simulationResult.fluxResults.map((fr) => [fr.flowId, fr])
+    )
+    const maxFlowAmount = Math.max(
+      1,
+      ...simulationResult.fluxResults.map((fr) => fr.montantBrut)
+    )
+
+    const simEdges: FlowEdgeType[] = edges.map((edge) => {
+      const data = edge.data
+      if (!data) return edge
+
+      if (data.edgeKind === 'ownership') {
+        return {
+          ...buildStyledEdge(
+            edge.id,
+            edge.source,
+            edge.target,
+            edge.sourceHandle,
+            edge.targetHandle,
+            { ...data, animated: false },
+            `${data.holdingPercent ?? 0} %`,
+            1.4,
+            0.35
+          ),
+          deletable: false,
+        }
+      }
+
+      const fr = fluxResultById.get(edge.id)
+      const ft = inferFlowTypeFromLegacyLabel(data.flowType)
+      const shortLabel = FLOW_TYPE_META[ft]?.shortLabel ?? data.flowType
+      const netAmount = fr ? fr.montantNetRecu : 0
+      const label = `${shortLabel} • ${formatEuros(netAmount)}`
+      const strokeWidth = fr
+        ? 2 + 4 * Math.sqrt(Math.max(0, fr.montantBrut) / maxFlowAmount)
+        : 1.8
+
+      return {
+        ...buildStyledEdge(
+          edge.id,
+          edge.source,
+          edge.target,
+          edge.sourceHandle,
+          edge.targetHandle,
+          { ...data, animated: netAmount > 0 },
+          label,
+          strokeWidth,
+          netAmount > 0 ? 1 : 0.45
+        ),
+        deletable: false,
+      }
+    })
+
+    // Flèches synthétiques vers le nœud virtuel État (IS + cotisations + impôts)
+    if (hasEtat) {
+      for (const account of Object.values(simulationResult.accountsByActorId)) {
+        const totalLevies =
+          account.impotSocietes +
+          account.cotisationsSociales +
+          account.impotRevenu
+        if (totalLevies <= 0) continue
+        simEdges.push({
+          ...buildStyledEdge(
+            `sim-tax-${account.actorId}`,
+            account.actorId,
+            ETAT_NODE_ID,
+            'bottom',
+            'top',
+            {
+              edgeKind: 'flow',
+              flowType: 'IS',
+              color: '#EF4444',
               lineStyle: 'dashed',
               curveType: 'default',
-              animated: false,
-            }),
-            deletable: false,
-            selectable: false,
-          })
-        }
+              animated: true,
+              inspectActorId: account.actorId,
+            },
+            `Impôts • ${formatEuros(totalLevies)}`,
+            2.2,
+            0.85
+          ),
+          deletable: false,
+        })
       }
-      const annotes = new Set<string>()
-      const manuelsAffiches = edges.map((e) => {
-        const k = paire(e.source, e.target)
-        const extra = annotations.get(k)
-        // Une seule fois par paire, même s'il y a plusieurs liens dessinés
-        if (!extra || annotes.has(k)) return e
-        annotes.add(k)
-        return { ...e, label: `${e.label ?? ''} • ${extra.join(' • ')}` }
-      })
-      // Les étiquettes des liens dessinés restent où elles sont ; celles des parts les évitent
-      reserverBlocs(nodes)
-      for (const e of manuelsAffiches) {
-        const a = centre(e.source, nodes)
-        const b = centre(e.target, nodes)
-        if (!a || !b) continue
-        const [ds, dt] = poignees(a, b)
-        const m = milieu(e.source, e.target, e.sourceHandle ?? ds, e.targetHandle ?? dt, nodes)
-        if (m) reserver(m, largeur(String(e.label ?? '')))
-      }
-      const partsPlaces = partsEdges.map((e) => {
-        const pl = placer(e.source, e.target, String(e.label ?? ''), nodes)
-        if (!pl) return e
-        return { ...e, sourceHandle: pl.sh, targetHandle: pl.th, type: pl.courbe }
-      })
-      return { nodes, edges: [...manuelsAffiches, ...partsPlaces] }
     }
 
-    // Vue simulée : montants calculés sur les blocs + bloc « État »
-    const r = simulationFlux
-    const maxY = nodes.reduce((m, n) => Math.max(m, n.position.y), 0)
-    const moyX = nodes.length ? nodes.reduce((t, n) => t + n.position.x, 0) / nodes.length : 0
-    const etat: ActorNodeType = {
-      id: ETAT_NODE_ID,
-      type: 'actor',
-      position: { x: moyX, y: maxY + 220 },
-      draggable: false,
-      selectable: false,
-      measured: etatMesure,
-      data: {
-        label: 'État',
-        category: 'etat',
-        badge: 'Impôts',
-        amount: r.totaux.totalPrelevements,
-        subtitle: `IS ${formatCurrency(r.totaux.is)} • IR+PS ${formatCurrency(r.totaux.ir + r.totaux.prelevementsSociaux)} • Cotis. ${formatCurrency(r.totaux.cotisations)}`,
-        isDark,
-      },
+    return { nodes: allNodes, edges: simEdges }
+  }, [
+    buildStyledEdge,
+    edges,
+    etatMesure,
+    isDark,
+    isSimulation,
+    nodes,
+    scenarioParams.globalRevenue,
+    setInspectedItem,
+    simulationAmount,
+    simulationResult,
+  ])
+
+  // Nœuds source / cible pour FlowLinkModal
+  const modalLinkContext = useMemo(() => {
+    const serialized = serializeNodes(nodes)
+    if (pendingConnection?.source && pendingConnection?.target) {
+      const sourceNode = serialized.find((n) => n.id === pendingConnection.source)
+      const targetNode = serialized.find((n) => n.id === pendingConnection.target)
+      if (sourceNode && targetNode) {
+        return { sourceNode, targetNode, initialEdge: null }
+      }
     }
-    const simNodes: ActorNodeType[] = nodes.map((n) => {
-      const soc = r.societes[n.id]
-      const per = r.personnes[n.id]
-      if (n.id === 'client-input')
-        return { ...n, data: { ...n.data, amount: flowModel.chiffreAffaires, subtitle: "Chiffre d'affaires annuel" } }
-      if (soc)
-        return {
-          ...n,
-          data: {
-            ...n.data,
-            amount: soc.tresorerieConservee,
-            subtitle: `Gardé • IS ${formatCurrency(soc.is)}`,
-            tag: soc.dividendesVerses > 0 ? `Versé ${formatCurrency(soc.dividendesVerses)}` : undefined,
-          },
+    if (editingEdgeId) {
+      const ed = serializeEdges(edges).find((e) => e.id === editingEdgeId)
+      if (ed) {
+        const sourceNode = serialized.find((n) => n.id === ed.source)
+        const targetNode = serialized.find((n) => n.id === ed.target)
+        if (sourceNode && targetNode) {
+          return { sourceNode, targetNode, initialEdge: ed }
         }
-      if (per)
-        return {
-          ...n,
-          data: {
-            ...n.data,
-            amount: per.netDisponible,
-            subtitle: 'Net disponible / an',
-            tag: per.besoinNetAnnuel > 0 ? (per.manque > 0 ? 'Besoin non couvert' : 'Besoin couvert ✓') : undefined,
-          },
-        }
-      return n
-    })
-    const tous = [...simNodes, etat]
-    const couleurs: Record<TypeFlux, string> = {
-      ca: '#10B981',
-      salaire: '#8B5CF6',
-      avantage: '#EC4899',
-      prestations: '#3B82F6',
-      loyer: '#F59E0B',
-      dividende: '#6366F1',
-      foncier: '#14B8A6',
-      impot: '#EF4444',
+      }
     }
-    // Flux regroupés par sens (source → cible) : une flèche par paire, étiquette combinée
-    const groupes = new Map<string, { source: string; target: string; montant: number; parts: { type: TypeFlux; label: string; montant: number }[] }>()
-    for (const f of r.flux) {
-      const k = `${f.source}>${f.target}`
-      const g = groupes.get(k) ?? { source: f.source, target: f.target, montant: 0, parts: [] }
-      g.montant += f.montant
-      g.parts.push({ type: f.type, label: f.label, montant: f.montant })
-      groupes.set(k, g)
-    }
-    const max = Math.max(1, ...[...groupes.values()].map((g) => g.montant))
-    reserverBlocs(tous)
-    const fluxEdges: FlowEdgeType[] = []
-    for (const [k, g] of groupes) {
-      const texte = g.parts.length > 1
-        ? g.parts.map((x) => `${x.label} ${formatCurrency(x.montant)}`).join(' + ')
-        : `${g.parts[0].label} • ${formatCurrency(g.montant)}`
-      const pl = placer(g.source, g.target, texte, tous)
-      if (!pl) continue
-      const { sh, th } = pl
-      const principal = [...g.parts].sort((x, y) => y.montant - x.montant)[0]
-      const toutImpot = g.parts.every((x) => x.type === 'impot')
-      const e = buildStyledEdge(`flux-${k}`, g.source, g.target, sh, th, {
-        flowType: g.parts.map((x) => (g.parts.length > 1 ? `${x.label} ${formatCurrency(x.montant)}` : x.label)).join(' + '),
-        amount: g.parts.length > 1 ? undefined : formatCurrency(g.montant),
-        color: couleurs[principal.type],
-        lineStyle: toutImpot ? 'dashed' : 'solid',
-        curveType: pl.courbe,
-        animated: true,
-      })
-      fluxEdges.push({
-        ...e,
-        deletable: false,
-        selectable: false,
-        style: { ...e.style, strokeWidth: 1.5 + 9 * Math.sqrt(g.montant / max), strokeDasharray: toutImpot ? '6 6' : undefined },
-      })
-    }
-    return { nodes: tous, edges: fluxEdges }
-  }, [buildStyledEdge, edges, etatMesure, flowModel, isDark, nodes, simulationFlux, vueSimulee])
+    return null
+  }, [edges, editingEdgeId, nodes, pendingConnection])
 
   return (
     <div
-      className={`relative flex-1 min-h-[460px] lg:min-h-0 h-full w-full rounded-3xl overflow-hidden border ${isDark
-        ? 'bg-slate-950 border-slate-800'
-        : 'bg-slate-50 border-slate-200'
-        }`}
+      className={`relative flex-1 min-h-[460px] lg:min-h-0 h-full w-full rounded-3xl overflow-hidden border ${
+        isDark
+          ? 'bg-slate-950 border-slate-800'
+          : 'bg-slate-50 border-slate-200'
+      }`}
     >
       <ReactFlow
-        nodes={affichage.nodes}
-        edges={affichage.edges}
+        nodes={displayGraph.nodes}
+        edges={displayGraph.edges}
         nodeTypes={nodeTypes}
-        nodesConnectable={!vueSimulee}
+        nodesConnectable={!isSimulation}
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeDragStop={handleNodeDragStop}
         onNodesDelete={handleNodesDelete}
         onEdgesDelete={handleEdgesDelete}
-        onConnect={openEdgeModalForConnection}
-        onEdgeClick={openEdgeModalForEdit}
+        onConnect={handleConnect}
+        onEdgeClick={handleEdgeClick}
         connectionMode={ConnectionMode.Loose}
         forceColorMode={isDark ? 'dark' : 'light'}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitViewOptions={{ padding: 0.22 }}
         minZoom={0.3}
         maxZoom={2}
-        deleteKeyCode={['Backspace', 'Delete']}
+        deleteKeyCode={isSimulation ? null : ['Backspace', 'Delete']}
       >
         <Background
           variant={BackgroundVariant.Dots}
           gap={24}
-          size={1.2}
+          size={1.1}
           color={isDark ? '#334155' : '#CBD5E1'}
         />
 
-        {/* Zoom / Dézoom / Recentrage */}
         <Controls showInteractive={false} />
 
-        <MiniMap
-          pannable
-          zoomable
-          style={{ marginBottom: 28, width: 160, height: 110 }}
-          nodeColor={(node) => {
-            const cat = (node.data as ActorNodeData)?.category
-            if (cat === 'holding') return '#F59E0B'
-            if (cat === 'asset') return '#10B981'
-            if (cat === 'person') return '#8B5CF6'
-            if (cat === 'etat') return '#EF4444'
-            return '#6366F1'
-          }}
-        />
+        {showMiniMap && (
+          <MiniMap
+            pannable
+            zoomable
+            style={{ marginBottom: 24, width: 150, height: 100 }}
+            nodeColor={(node) => {
+              const cat = (node.data as ActorNodeData)?.category
+              if (cat === 'holding') return '#F59E0B'
+              if (cat === 'asset') return '#10B981'
+              if (cat === 'person') return '#8B5CF6'
+              if (cat === 'etat') return '#EF4444'
+              return '#6366F1'
+            }}
+          />
+        )}
 
-        {/* Top-Right Controls: Nextcloud Sync Badge + Reset + Add Actor */}
-        <Panel position="top-right" className="flex items-center gap-2">
+        {/* Barre flottante minimaliste */}
+        <Panel position="top-right" className="flex items-center gap-1.5">
           <div
-            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-[11px] font-semibold border backdrop-blur-md ${isDark
-              ? 'bg-slate-900/85 border-slate-700 text-slate-300'
-              : 'bg-white/90 border-slate-200 text-slate-600'
-              }`}
-            title="État sauvegardé automatiquement dans /NEXUS-ERP/Companies/.arborescence.json"
+            className={`p-2 rounded-xl border backdrop-blur-md ${
+              isDark
+                ? 'bg-slate-900/85 border-slate-700 text-slate-300'
+                : 'bg-white/90 border-slate-200 text-slate-600'
+            }`}
+            title={
+              isSavingArborescence
+                ? 'Sauvegarde Nextcloud en cours...'
+                : 'Synchronisé avec Nextcloud'
+            }
           >
             {isSavingArborescence ? (
-              <>
-                <Loader2 size={13} className="animate-spin text-indigo-500" />
-                <span>Sauvegarde Nextcloud...</span>
-              </>
+              <Loader2 size={14} className="animate-spin text-indigo-500" />
             ) : (
-              <>
-                <Cloud size={13} className="text-emerald-500" />
-                <span>Sauvegardé Nextcloud</span>
-              </>
+              <Cloud size={14} className="text-emerald-500" />
             )}
           </div>
 
-
           <button
-            id="arborescence-add-actor-btn"
             type="button"
-            onClick={() => {
-              setErreurCreation(null)
-              setIsAddActorOpen(true)
-            }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/25 transition-all cursor-pointer"
+            onClick={() => setShowMiniMap((v) => !v)}
+            title={showMiniMap ? 'Masquer la carte' : 'Afficher la carte'}
+            className={`p-2 rounded-xl border backdrop-blur-md transition-colors cursor-pointer ${
+              showMiniMap
+                ? 'bg-indigo-600 border-indigo-500 text-white'
+                : isDark
+                  ? 'bg-slate-900/85 border-slate-700 text-slate-300 hover:text-white'
+                  : 'bg-white/90 border-slate-200 text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <Plus size={16} />
-            Ajouter un acteur
+            <MapIcon size={14} />
           </button>
+
+          {!isSimulation && (
+            <>
+              <button
+                type="button"
+                onClick={resetArborescence}
+                title="Réinitialiser l'arborescence"
+                className={`p-2 rounded-xl border backdrop-blur-md transition-colors cursor-pointer ${
+                  isDark
+                    ? 'bg-slate-900/85 border-slate-700 text-slate-300 hover:text-white'
+                    : 'bg-white/90 border-slate-200 text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <RotateCcw size={14} />
+              </button>
+
+              <button
+                id="arborescence-add-actor-btn"
+                type="button"
+                onClick={() => {
+                  setErreurCreation(null)
+                  setIsAddActorOpen(true)
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md shadow-indigo-500/20 transition-all cursor-pointer"
+              >
+                <Plus size={14} />
+                Acteur
+              </button>
+            </>
+          )}
         </Panel>
 
-        <Panel position="top-left" className="hidden xl:block max-w-[calc(100%-380px)] min-w-[240px]">
-          <div
-            className={`px-3 py-1.5 rounded-xl text-[11px] leading-snug font-medium border backdrop-blur-md ${isDark
-              ? 'bg-slate-900/80 border-slate-700 text-slate-300'
-              : 'bg-white/85 border-slate-200 text-slate-600'
+        {isSimulation && (
+          <Panel position="top-left">
+            <div
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-medium border backdrop-blur-md ${
+                isDark
+                  ? 'bg-slate-900/80 border-slate-700 text-slate-300'
+                  : 'bg-white/85 border-slate-200 text-slate-600'
               }`}
-          >
-            {vueSimulee
-              ? "Vue simulée : flux annuels calculés • clique sur un associé pour ses avantages"
-              : "Glissez d'un point bleu à un autre pour créer un flux • clique sur un associé pour sa situation"}
-          </div>
-        </Panel>
+            >
+              Cliquez sur une flèche ou un acteur pour inspecter le calcul
+            </div>
+          </Panel>
+        )}
       </ReactFlow>
+
+      {/* --- Modale : Lien typé (Flux monétaire ou Détention) --- */}
+      {modalLinkContext && (
+        <FlowLinkModal
+          isDark={isDark}
+          sourceNode={modalLinkContext.sourceNode}
+          targetNode={modalLinkContext.targetNode}
+          initialEdge={modalLinkContext.initialEdge}
+          arborescenceNodes={serializeNodes(nodes)}
+          arborescenceEdges={serializeEdges(edges)}
+          entities={entities}
+          fiscalRules={fiscalRules}
+          scenarioParams={scenarioParams}
+          onSave={handleSaveLinkModal}
+          onDelete={editingEdgeId ? handleDeleteEdge : undefined}
+          onClose={closeEdgeModal}
+        />
+      )}
 
       {/* --- Modale : Ajouter un acteur --- */}
       {isAddActorOpen && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleAddActor(e)}
-            className={`w-full ${avecModele ? 'max-w-2xl' : 'max-w-md'} max-h-full overflow-y-auto custom-scrollbar rounded-3xl p-6 shadow-2xl border ${isDark
-              ? 'bg-slate-900 border-slate-700 text-white'
-              : 'bg-white border-slate-200 text-slate-800'
-              }`}
+            className={`w-full ${avecModele ? 'max-w-2xl' : 'max-w-md'} max-h-full overflow-y-auto custom-scrollbar rounded-3xl p-6 shadow-2xl border ${
+              isDark
+                ? 'bg-slate-900 border-slate-700 text-white'
+                : 'bg-white border-slate-200 text-slate-800'
+            }`}
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold">Nouvel acteur</h3>
@@ -1346,7 +1329,6 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
               </button>
             </div>
 
-            {/* Choix Entreprise / Bien possédé / Personne */}
             <div className="grid grid-cols-3 gap-2 mb-4">
               {[
                 {
@@ -1357,14 +1339,14 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                 },
                 {
                   id: 'asset',
-                  label: 'Bien possédé',
-                  defaultBadge: 'Immobilier',
+                  label: 'Bien / SCI',
+                  defaultBadge: 'SCI',
                   icon: Home,
                 },
                 {
                   id: 'person',
                   label: 'Personne',
-                  defaultBadge: 'Associé',
+                  defaultBadge: 'Dirigeant',
                   icon: User,
                 },
               ].map(({ id, label, defaultBadge, icon: Icon }) => (
@@ -1375,10 +1357,11 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                     setNewActorCategory(id as 'company' | 'asset' | 'person')
                     setNewActorBadge(defaultBadge)
                   }}
-                  className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border text-xs font-semibold transition-all cursor-pointer ${newActorCategory === id
-                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300'
-                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
-                    }`}
+                  className={`flex flex-col items-center gap-1.5 p-3 rounded-2xl border text-xs font-semibold transition-all cursor-pointer ${
+                    newActorCategory === id
+                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300'
+                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                  }`}
                 >
                   <Icon size={18} />
                   {label}
@@ -1396,8 +1379,10 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                   onChange={(e) => setNewActorName(e.target.value)}
                   placeholder={
                     newActorCategory === 'asset'
-                      ? 'Ex : Appartement Lyon, Compte-titres...'
-                      : 'Ex : SARL Conseil'
+                      ? 'Ex : SCI Patrimoine'
+                      : newActorCategory === 'person'
+                        ? 'Ex : Associé fondateur'
+                        : 'Ex : SAS Conseil'
                   }
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
@@ -1406,41 +1391,28 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    Badge / Statut
+                    Type / Badge
                   </label>
                   <input
                     type="text"
                     value={newActorBadge}
                     onChange={(e) => setNewActorBadge(e.target.value)}
-                    placeholder="SAS, SCI, Bien..."
+                    placeholder="SAS, Holding, SCI..."
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    Solde / Valeur (€)
+                    Solde initial (€)
                   </label>
                   <input
                     type="number"
                     value={newActorAmount}
                     onChange={(e) => setNewActorAmount(e.target.value)}
-                    placeholder="Ex : 150000"
+                    placeholder="0"
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Description courte (optionnel)
-                </label>
-                <input
-                  type="text"
-                  value={newActorSubtitle}
-                  onChange={(e) => setNewActorSubtitle(e.target.value)}
-                  placeholder="Ex : Locaux commerciaux, Filiale..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
               </div>
 
               {newActorCategory === 'company' && (
@@ -1452,14 +1424,19 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                     className="rounded accent-indigo-600"
                   />
                   <span>
-                    Créer aussi la société et son dossier fichiers sur Nextcloud
+                    Créer aussi la société et son dossier sur Nextcloud
                   </span>
                 </label>
               )}
 
               {avecModele && (
                 <div className="space-y-4 pt-2">
-                  <ModeleGrid modeleId={acteurModeleId} onChoisir={choisirModeleActeur} isDark={isDark} compact />
+                  <ModeleGrid
+                    modeleId={acteurModeleId}
+                    onChoisir={choisirModeleActeur}
+                    isDark={isDark}
+                    compact
+                  />
                   {acteurModele && (
                     <ReglesModele
                       modele={acteurModele}
@@ -1483,12 +1460,8 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
             </div>
 
             {erreurCreation && (
-              <div className="mt-5 p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs space-y-2">
+              <div className="mt-4 p-3 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs space-y-2">
                 <p className="font-semibold">{erreurCreation}</p>
-                <p>
-                  Le serveur nexus-erp-api et Nextcloud doivent être démarrés pour créer une société. En attendant, vous pouvez
-                  ajouter le bloc au graphe seul, mais sans serveur il disparaîtra au rechargement de la page.
-                </p>
                 <button
                   type="button"
                   onClick={ajouterNoeudLocal}
@@ -1512,7 +1485,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                 disabled={isCreatingActor}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white cursor-pointer"
               >
-                {isCreatingActor ? 'Création...' : 'Ajouter au graphe'}
+                {isCreatingActor ? 'Création...' : 'Ajouter'}
               </button>
             </div>
           </form>
@@ -1524,10 +1497,11 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
           <form
             onSubmit={handleSaveEditedNode}
-            className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border ${isDark
-              ? 'bg-slate-900 border-slate-700 text-white'
-              : 'bg-white border-slate-200 text-slate-800'
-              }`}
+            className={`w-full max-w-sm rounded-3xl p-6 shadow-2xl border ${
+              isDark
+                ? 'bg-slate-900 border-slate-700 text-white'
+                : 'bg-white border-slate-200 text-slate-800'
+            }`}
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-bold">Modifier le bloc</h3>
@@ -1566,7 +1540,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    Montant (€)
+                    Solde (€)
                   </label>
                   <input
                     type="number"
@@ -1575,18 +1549,6 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Description courte
-                </label>
-                <input
-                  type="text"
-                  value={editNodeSubtitle}
-                  onChange={(e) => setEditNodeSubtitle(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
               </div>
             </div>
 
@@ -1597,9 +1559,8 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer"
               >
                 <Trash2 size={14} />
-                Supprimer ce bloc
+                Supprimer
               </button>
-
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -1619,217 +1580,10 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
           </form>
         </div>
       )}
-
-      {/* --- Modale : Configurer / Modifier une liaison --- */}
-      {isEdgeModalOpen && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
-          <form
-            onSubmit={handleSaveEdge}
-            className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border ${isDark
-              ? 'bg-slate-900 border-slate-700 text-white'
-              : 'bg-white border-slate-200 text-slate-800'
-              }`}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold">
-                {editingEdgeId ? 'Modifier la liaison' : 'Type de liaison'}
-              </h3>
-              <button
-                type="button"
-                onClick={closeEdgeModal}
-                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* Presets rapides */}
-            <div className="mb-4">
-              <label className="block text-xs font-semibold mb-2">
-                Type de flux
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {FLOW_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => {
-                      setEdgeFlowType(preset.label)
-                      setEdgeColor(preset.color)
-                      setEdgeLineStyle(preset.style)
-                      setEdgeAnimated(preset.animated)
-                    }}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${edgeFlowType === preset.label
-                      ? 'text-white border-transparent shadow-sm'
-                      : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
-                      }`}
-                    style={
-                      edgeFlowType === preset.label
-                        ? { backgroundColor: preset.color }
-                        : undefined
-                    }
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Libellé personnalisé + Montant */}
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Libellé
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={edgeFlowType}
-                  onChange={(e) => setEdgeFlowType(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Montant (optionnel)
-                </label>
-                <input
-                  type="text"
-                  value={edgeAmount}
-                  onChange={(e) => setEdgeAmount(e.target.value)}
-                  placeholder="Ex : 2 500 €/mois"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-            </div>
-
-            {/* Couleur du trait */}
-            <div className="mb-4">
-              <label className="block text-xs font-semibold mb-2">
-                Couleur du trait
-              </label>
-              <div className="flex items-center gap-2 flex-wrap">
-                {COLOR_SWATCHES.map((swatch) => (
-                  <button
-                    key={swatch}
-                    type="button"
-                    onClick={() => setEdgeColor(swatch)}
-                    className="w-7 h-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
-                    style={{ backgroundColor: swatch }}
-                  >
-                    {edgeColor === swatch && (
-                      <Check size={14} className="text-white" />
-                    )}
-                  </button>
-                ))}
-                <input
-                  type="color"
-                  value={edgeColor}
-                  onChange={(e) => setEdgeColor(e.target.value)}
-                  title="Couleur personnalisée"
-                  className="w-7 h-7 rounded-full cursor-pointer border-0 bg-transparent"
-                />
-              </div>
-            </div>
-
-            {/* Style et forme du trait */}
-            <div className="grid grid-cols-2 gap-3 mb-4">
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Style du trait
-                </label>
-                <select
-                  value={edgeLineStyle}
-                  onChange={(e) =>
-                    setEdgeLineStyle(e.target.value as EdgeStyleType)
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
-                >
-                  <option value="solid" className="text-slate-900">
-                    Continu
-                  </option>
-                  <option value="dashed" className="text-slate-900">
-                    Tirets
-                  </option>
-                  <option value="dotted" className="text-slate-900">
-                    Pointillés
-                  </option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Forme du lien
-                </label>
-                <select
-                  value={edgeCurveType}
-                  onChange={(e) =>
-                    setEdgeCurveType(e.target.value as EdgeCurveType)
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
-                >
-                  <option value="default" className="text-slate-900">
-                    Courbe (Bézier)
-                  </option>
-                  <option value="smoothstep" className="text-slate-900">
-                    Angle droit
-                  </option>
-                  <option value="straight" className="text-slate-900">
-                    Ligne droite
-                  </option>
-                </select>
-              </div>
-            </div>
-
-            {/* Animation */}
-            <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer mb-6">
-              <input
-                type="checkbox"
-                checked={edgeAnimated}
-                onChange={(e) => setEdgeAnimated(e.target.checked)}
-                className="rounded accent-indigo-600"
-              />
-              <Sparkles size={14} className="text-indigo-500" />
-              Animer le sens du flux
-            </label>
-
-            <div className="flex items-center justify-between">
-              {editingEdgeId ? (
-                <button
-                  type="button"
-                  onClick={handleDeleteEdge}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer"
-                >
-                  <Trash2 size={14} />
-                  Supprimer
-                </button>
-              ) : (
-                <span />
-              )}
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={closeEdgeModal}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
-                >
-                  Valider
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   )
 }
 
-// Export principal encapsulé dans ReactFlowProvider
 export const GroupFlowNetworkView: React.FC<GroupFlowNetworkViewProps> = (
   props
 ) => (

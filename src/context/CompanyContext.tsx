@@ -31,9 +31,21 @@ import {
   type ApiCompany,
   type CreateCompanyRulePayload,
 } from '../services/companyApi'
-import type { ActeurFlux, FlowModel, ResultatSimulation } from '../fiscal/types'
-import { leviersNeutres, modeleVide, normaliserModele, sansAvantages, simuler } from '../fiscal/moteur'
-import { acteursDepuisArborescence } from '../fiscal/acteurs'
+import {
+  buildSimulationInputFromArborescence,
+  runSimulation,
+  validateRuleAgainstPublicodes,
+  type ScenarioParams,
+  type SimulationResult,
+} from '../engine'
+import {
+  DEFAULT_FISCAL_RULES,
+  loadCustomFiscalRules,
+  loadHiddenDefaultRuleIds,
+  saveCustomFiscalRules as saveLocalCustomFiscalRules,
+  saveHiddenDefaultRuleIds as saveLocalHiddenDefaultRuleIds,
+  type FiscalRuleItem,
+} from '../data/fiscalRulesCatalog'
 
 /** Options d'une création de société à partir d'un modèle (holding mère-fille, SCI…). */
 export interface CreateEntityOptions {
@@ -300,16 +312,22 @@ interface CompanyContextType {
   ) => void
   resetArborescence: () => Promise<void>
 
-  // Gestion des flux (enregistrée avec l'arborescence)
-  flowModel: FlowModel
-  updateFlowModel: (next: FlowModel, immediate?: boolean) => void
-  vueFlux: 'neutre' | 'simulee'
-  setVueFlux: (v: 'neutre' | 'simulee') => void
-  ficheAssocieId: string | null
-  setFicheAssocieId: (id: string | null) => void
-  acteursFlux: ActeurFlux[]
-  simulationFlux: ResultatSimulation
-  simulationNeutre: ResultatSimulation
+  // Nouveau moteur de simulation & règles exécutables (Nextcloud)
+  graphViewMode: 'edition' | 'simulation'
+  setGraphViewMode: (mode: 'edition' | 'simulation') => void
+  scenarioParams: ScenarioParams
+  updateScenarioParams: (patch: Partial<ScenarioParams>) => void
+  simulationResult: SimulationResult
+  inspectedItem: { kind: 'edge' | 'actor'; id: string } | null
+  setInspectedItem: (item: { kind: 'edge' | 'actor'; id: string } | null) => void
+  toggleEdgeRuleOverride: (edgeId: string, ruleId: string, enabled: boolean) => void
+  fiscalRules: FiscalRuleItem[]
+  customFiscalRules: FiscalRuleItem[]
+  hiddenDefaultFiscalRuleIds: string[]
+  saveFiscalRulesState: (
+    nextCustom: FiscalRuleItem[],
+    nextHidden?: string[]
+  ) => Promise<void>
 
   // Loading & Feedback states
   isLoadingCompanies: boolean
@@ -371,9 +389,22 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isNewEntityModalOpen, setIsNewEntityModalOpen] = useState(false)
   const [isNewRuleModalOpen, setIsNewRuleModalOpen] = useState(false)
 
-  const [flowModel, setFlowModelState] = useState<FlowModel>(modeleVide)
-  const [vueFlux, setVueFlux] = useState<'neutre' | 'simulee'>('neutre')
-  const [ficheAssocieId, setFicheAssocieId] = useState<string | null>(null)
+  const [graphViewMode, setGraphViewMode] = useState<'edition' | 'simulation'>('edition')
+  const [scenarioParams, setScenarioParams] = useState<ScenarioParams>({
+    globalRevenue: 100000,
+    defaultTaxOption: 'PFU',
+  })
+  const [inspectedItem, setInspectedItem] = useState<{
+    kind: 'edge' | 'actor'
+    id: string
+  } | null>(null)
+
+  const [customFiscalRules, setCustomFiscalRules] = useState<FiscalRuleItem[]>(
+    () => loadCustomFiscalRules()
+  )
+  const [hiddenDefaultFiscalRuleIds, setHiddenDefaultFiscalRuleIds] = useState<string[]>(
+    () => loadHiddenDefaultRuleIds()
+  )
 
   const arboSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Vrai seulement une fois l'arborescence lue sur Nextcloud : avant, l'écran montre
@@ -383,12 +414,12 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
     nodes: ArborescenceNode[]
     edges: ArborescenceEdge[]
     simulationAmount: number
-    flowModel: FlowModel
+    scenarioParams: ScenarioParams
   }>({
     nodes: arborescenceNodes,
     edges: arborescenceEdges,
     simulationAmount,
-    flowModel,
+    scenarioParams,
   })
 
   const pushToast = useCallback(
@@ -428,10 +459,39 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       const currentUser = getUtilisateur()
       const isAdmin = Boolean(currentUser?.admin)
 
-      const [apiCompanies, apiArbo] = await Promise.all([
+      const [apiCompanies, apiArbo, apiFiscalRules] = await Promise.all([
         companyApi.fetchCompanies(),
         isAdmin ? companyApi.fetchArborescence() : Promise.resolve(null),
+        companyApi.fetchFiscalRules().catch(() => null),
       ])
+
+      if (apiFiscalRules) {
+        const remoteCustom = apiFiscalRules.customRules ?? []
+        const remoteHidden = apiFiscalRules.hiddenDefaultIds ?? []
+        const localCustom = loadCustomFiscalRules()
+        const localHidden = loadHiddenDefaultRuleIds()
+
+        // Migration transparente du localStorage vers Nextcloud si Nextcloud est encore vide
+        if (
+          remoteCustom.length === 0 &&
+          remoteHidden.length === 0 &&
+          (localCustom.length > 0 || localHidden.length > 0)
+        ) {
+          setCustomFiscalRules(localCustom)
+          setHiddenDefaultFiscalRuleIds(localHidden)
+          void companyApi
+            .saveFiscalRules({
+              customRules: localCustom,
+              hiddenDefaultIds: localHidden,
+            })
+            .catch(() => {})
+        } else {
+          setCustomFiscalRules(remoteCustom)
+          setHiddenDefaultFiscalRuleIds(remoteHidden)
+          saveLocalCustomFiscalRules(remoteCustom)
+          saveLocalHiddenDefaultRuleIds(remoteHidden)
+        }
+      }
 
       const allMappedEntities = apiCompanies.map(mapApiCompanyToEntity)
       const allowedSet = !isAdmin
@@ -477,17 +537,23 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
             ? buildDefaultArborescenceEdges(mappedEntities)
             : []
 
+        const nextScenario: ScenarioParams = {
+          globalRevenue:
+            apiArbo.scenarioParams?.globalRevenue ?? simAmt,
+          defaultTaxOption:
+            apiArbo.scenarioParams?.defaultTaxOption ?? 'PFU',
+        }
+
         setSimulationAmountState(simAmt)
+        setScenarioParams(nextScenario)
         setArborescenceNodes(resolvedNodes)
         setArborescenceEdges(resolvedEdges)
         setLastSavedArborescenceAt(apiArbo.updatedAt ?? null)
-        const modele = normaliserModele(apiArbo.flowModel)
-        setFlowModelState(modele)
         latestArboRef.current = {
           nodes: resolvedNodes,
           edges: resolvedEdges,
           simulationAmount: simAmt,
-          flowModel: modele,
+          scenarioParams: nextScenario,
         }
         arboLoadedFromServerRef.current = true
         setArborescenceVersion((v) => v + 1)
@@ -591,7 +657,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       nodes: ArborescenceNode[]
       edges: ArborescenceEdge[]
       simulationAmount: number
-      flowModel: FlowModel
+      scenarioParams: ScenarioParams
     }) => {
       if (!arboLoadedFromServerRef.current) {
         pushToast(
@@ -633,7 +699,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
         nodes,
         edges,
         simulationAmount: nextSim,
-        flowModel: latestArboRef.current.flowModel,
+        scenarioParams: latestArboRef.current.scenarioParams,
       }
 
       if (arboSaveTimerRef.current) {
@@ -651,28 +717,86 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
     [flushArborescenceSave]
   )
 
-  const updateFlowModel = useCallback(
-    (next: FlowModel, immediate = false) => {
-      setFlowModelState(next)
-      latestArboRef.current = { ...latestArboRef.current, flowModel: next }
-      if (arboSaveTimerRef.current) clearTimeout(arboSaveTimerRef.current)
-      if (immediate) void flushArborescenceSave(latestArboRef.current)
-      else
+  const updateScenarioParams = useCallback(
+    (patch: Partial<ScenarioParams>) => {
+      setScenarioParams((prev) => {
+        const next: ScenarioParams = { ...prev, ...patch }
+        const nextSimAmt = next.globalRevenue ?? latestArboRef.current.simulationAmount
+        setSimulationAmountState(nextSimAmt)
+        latestArboRef.current = {
+          ...latestArboRef.current,
+          simulationAmount: nextSimAmt,
+          scenarioParams: next,
+        }
+        if (arboSaveTimerRef.current) clearTimeout(arboSaveTimerRef.current)
         arboSaveTimerRef.current = setTimeout(() => {
           void flushArborescenceSave(latestArboRef.current)
-        }, 800)
+        }, 700)
+        return next
+      })
     },
     [flushArborescenceSave]
   )
 
-  const acteursFlux = useMemo(
-    () => acteursDepuisArborescence(arborescenceNodes, entities),
-    [arborescenceNodes, entities]
+  const saveFiscalRulesState = useCallback(
+    async (nextCustom: FiscalRuleItem[], nextHidden?: string[]) => {
+      const resolvedHidden = nextHidden ?? hiddenDefaultFiscalRuleIds
+      setCustomFiscalRules(nextCustom)
+      setHiddenDefaultFiscalRuleIds(resolvedHidden)
+      saveLocalCustomFiscalRules(nextCustom)
+      saveLocalHiddenDefaultRuleIds(resolvedHidden)
+      try {
+        await companyApi.saveFiscalRules({
+          customRules: nextCustom,
+          hiddenDefaultIds: resolvedHidden,
+        })
+      } catch (err) {
+        pushToast(
+          'error',
+          getErrorMessage(err, 'Sauvegarde Nextcloud des règles fiscales indisponible (conservé en local)')
+        )
+      }
+    },
+    [hiddenDefaultFiscalRuleIds, pushToast]
   )
-  const simulationFlux = useMemo(() => simuler(acteursFlux, flowModel), [acteursFlux, flowModel])
-  const simulationNeutre = useMemo(
-    () => simuler(acteursFlux, { ...sansAvantages(flowModel), leviers: leviersNeutres(acteursFlux) }),
-    [acteursFlux, flowModel]
+
+  const fiscalRules = useMemo<FiscalRuleItem[]>(() => {
+    const hiddenSet = new Set(hiddenDefaultFiscalRuleIds)
+    const defaults = DEFAULT_FISCAL_RULES.filter((r) => !hiddenSet.has(r.id))
+    const merged = [...customFiscalRules, ...defaults]
+    return merged.map((rule) =>
+      rule.executable && !rule.validationStatus
+        ? { ...rule, validationStatus: validateRuleAgainstPublicodes(rule) }
+        : rule
+    )
+  }, [customFiscalRules, hiddenDefaultFiscalRuleIds])
+
+  const simulationResult = useMemo<SimulationResult>(() => {
+    const input = buildSimulationInputFromArborescence(
+      arborescenceNodes,
+      arborescenceEdges,
+      entities,
+      fiscalRules,
+      scenarioParams
+    )
+    return runSimulation(input)
+  }, [arborescenceNodes, arborescenceEdges, entities, fiscalRules, scenarioParams])
+
+  const toggleEdgeRuleOverride = useCallback(
+    (edgeId: string, ruleId: string, enabled: boolean) => {
+      const nextEdges = latestArboRef.current.edges.map((edge) => {
+        if (edge.id !== edgeId) return edge
+        const nextOverrides = { ...(edge.ruleOverrides ?? {}), [ruleId]: enabled }
+        return { ...edge, ruleOverrides: nextOverrides }
+      })
+      persistArborescence(
+        latestArboRef.current.nodes,
+        nextEdges,
+        latestArboRef.current.simulationAmount,
+        false
+      )
+    },
+    [persistArborescence]
   )
 
   const setSimulationAmount = useCallback(
@@ -756,11 +880,10 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
             simulationAmount:
               latestArbo.simulationAmount ??
               latestArboRef.current.simulationAmount,
-            flowModel: latestArbo.flowModel
-              ? normaliserModele(latestArbo.flowModel)
-              : latestArboRef.current.flowModel,
+            scenarioParams:
+              latestArbo.scenarioParams ?? latestArboRef.current.scenarioParams,
           }
-          setFlowModelState(latestArboRef.current.flowModel)
+          setScenarioParams(latestArboRef.current.scenarioParams)
           arboLoadedFromServerRef.current = true
           setArborescenceVersion((v) => v + 1)
         }
@@ -1080,15 +1203,18 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       lastSavedArborescenceAt,
       persistArborescence,
       resetArborescence,
-      flowModel,
-      updateFlowModel,
-      vueFlux,
-      setVueFlux,
-      ficheAssocieId,
-      setFicheAssocieId,
-      acteursFlux,
-      simulationFlux,
-      simulationNeutre,
+      graphViewMode,
+      setGraphViewMode,
+      scenarioParams,
+      updateScenarioParams,
+      simulationResult,
+      inspectedItem,
+      setInspectedItem,
+      toggleEdgeRuleOverride,
+      fiscalRules,
+      customFiscalRules,
+      hiddenDefaultFiscalRuleIds,
+      saveFiscalRulesState,
       isLoadingCompanies,
       isLoadingFiles,
       isLoadingArborescence,
@@ -1137,15 +1263,18 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       lastSavedArborescenceAt,
       persistArborescence,
       resetArborescence,
-      flowModel,
-      updateFlowModel,
-      vueFlux,
-      setVueFlux,
-      ficheAssocieId,
-      setFicheAssocieId,
-      acteursFlux,
-      simulationFlux,
-      simulationNeutre,
+      graphViewMode,
+      setGraphViewMode,
+      scenarioParams,
+      updateScenarioParams,
+      simulationResult,
+      inspectedItem,
+      setInspectedItem,
+      toggleEdgeRuleOverride,
+      fiscalRules,
+      customFiscalRules,
+      hiddenDefaultFiscalRuleIds,
+      saveFiscalRulesState,
       isLoadingCompanies,
       isLoadingFiles,
       isLoadingArborescence,

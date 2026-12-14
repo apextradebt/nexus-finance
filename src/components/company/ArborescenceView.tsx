@@ -4,9 +4,8 @@ import { AlertCircle, CheckCircle2, Info, RefreshCw, X } from 'lucide-react'
 import { useCompany } from '../../context/CompanyContext'
 import { RestrictedAccessCard } from './RestrictedAccessCard'
 import { GroupFlowNetworkView } from './GroupFlowNetworkView'
-import { PanneauFlux } from './flux/PanneauFlux'
-import { TaxOptimizationSimulator } from './TaxOptimizationSimulator'
-import { FicheAssocie } from './flux/FicheAssocie'
+import { SimulationSummaryPanel } from './flux/SimulationSummaryPanel'
+import { SimulationInspectorDrawer } from './flux/SimulationInspectorDrawer'
 import { NewEntityModal } from './modal/NewEntityModal'
 
 interface ArborescenceViewProps {
@@ -72,17 +71,9 @@ export const ArborescenceView: React.FC<ArborescenceViewProps> = ({
           <GroupFlowNetworkView theme={theme} />
         </div>
 
-        {/* Droite : panneau des flux + comparatif rapide mère-fille */}
-        <div className="w-full lg:w-[420px] flex-shrink-0 flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-1 lg:pb-2">
-          <PanneauFlux theme={theme} />
-          <details className="group">
-            <summary className="cursor-pointer text-[11px] font-semibold text-slate-400 hover:text-slate-600 px-2 py-1">
-              Comparatif rapide mère-fille vs sortie directe
-            </summary>
-            <div className="mt-2">
-              <TaxOptimizationSimulator theme={theme} />
-            </div>
-          </details>
+        {/* Droite : panneau de synthèse minimaliste */}
+        <div className="w-full lg:w-[320px] flex-shrink-0 flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-1 lg:pb-2">
+          <SimulationSummaryPanel theme={theme} />
         </div>
       </motion.div>
 
@@ -128,9 +119,9 @@ export const ArborescenceView: React.FC<ArborescenceViewProps> = ({
         </AnimatePresence>
       </div>
 
-      {/* Modals liées à l'arborescence */}
+      {/* Modals & Tiroir d'inspection contextuel */}
       <NewEntityModal theme={theme} />
-      <FicheAssocie theme={theme} />
+      <SimulationInspectorDrawer theme={theme} />
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { CalendarClock, ExternalLink, Trash2 } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CheckCircle2, Cpu, ExternalLink, Trash2 } from 'lucide-react'
 import {
   getRuleValidityInfo,
   RULE_STATUS_META,
@@ -59,6 +59,30 @@ export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
           {rule.isBossRule && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-500">
               Légifrance · API
+            </span>
+          )}
+          {rule.executable && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <Cpu size={10} />
+              Exécutable
+            </span>
+          )}
+          {rule.validationStatus?.status === 'concordant' && (
+            <span
+              title={rule.validationStatus.detail || 'Concordant avec Publicodes'}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+            >
+              <CheckCircle2 size={10} />
+              Concordant Publicodes
+            </span>
+          )}
+          {rule.validationStatus?.status === 'ecart' && (
+            <span
+              title={rule.validationStatus.detail || 'Écart détecté vs Publicodes'}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+            >
+              <AlertTriangle size={10} />
+              Écart Publicodes ({rule.validationStatus.deltaPercent ?? 0} %)
             </span>
           )}
         </div>

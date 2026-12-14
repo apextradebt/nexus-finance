@@ -11,11 +11,6 @@ import { useCompany } from '../../context/CompanyContext'
 import type { EntityType } from '../../types/company'
 import {
   ACTIVITY_TYPES,
-  DEFAULT_FISCAL_RULES,
-  loadCustomFiscalRules,
-  loadHiddenDefaultRuleIds,
-  saveCustomFiscalRules,
-  saveHiddenDefaultRuleIds,
   type FiscalRuleItem,
   type RuleStatus,
 } from '../../data/fiscalRulesCatalog'
@@ -54,14 +49,16 @@ const REFERENCE_SOURCES = [
 export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
   theme = 'light',
 }) => {
-  const { activeEntity, pushToast } = useCompany()
+  const {
+    activeEntity,
+    pushToast,
+    fiscalRules,
+    customFiscalRules,
+    hiddenDefaultFiscalRuleIds,
+    saveFiscalRulesState,
+  } = useCompany()
   const isDark = theme === 'dark'
 
-  const [customRules, setCustomRules] =
-    useState<FiscalRuleItem[]>(loadCustomFiscalRules)
-  const [hiddenDefaultIds, setHiddenDefaultIds] = useState<string[]>(
-    loadHiddenDefaultRuleIds
-  )
   const [selectedEntityType, setSelectedEntityType] = useState<
     EntityType | 'ALL'
   >(activeEntity?.type ?? 'ALL')
@@ -93,14 +90,6 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
       setSelectedEntityType(activeEntity.type)
     }
   }, [activeEntity])
-
-  useEffect(() => {
-    saveCustomFiscalRules(customRules)
-  }, [customRules])
-
-  useEffect(() => {
-    saveHiddenDefaultRuleIds(hiddenDefaultIds)
-  }, [hiddenDefaultIds])
 
   const refreshBossData = useCallback(async () => {
     try {
@@ -155,7 +144,7 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
     customQuery?: string
   ) => {
     try {
-      const existingHints = [...customRules, ...DEFAULT_FISCAL_RULES].map(
+      const existingHints = fiscalRules.map(
         (r) => ({
           id: r.id,
           title: r.title,
@@ -261,33 +250,31 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
     }
 
     if (rule.isCustom) {
-      setCustomRules((prev) => prev.filter((r) => r.id !== rule.id))
-      pushToast('info', `Règle "${rule.title}" supprimée`)
+      const nextCustom = customFiscalRules.filter((r) => r.id !== rule.id)
+      await saveFiscalRulesState(nextCustom)
+      pushToast('info', `Règle "${rule.title}" supprimée sur Nextcloud`)
       return
     }
 
-    setHiddenDefaultIds((prev) =>
-      prev.includes(rule.id) ? prev : [...prev, rule.id]
-    )
-    pushToast('info', `Règle "${rule.title}" masquée et enregistrée`)
+    const nextHidden = hiddenDefaultFiscalRuleIds.includes(rule.id)
+      ? hiddenDefaultFiscalRuleIds
+      : [...hiddenDefaultFiscalRuleIds, rule.id]
+    await saveFiscalRulesState(customFiscalRules, nextHidden)
+    pushToast('info', `Règle "${rule.title}" masquée sur Nextcloud`)
   }
 
   const allRules = useMemo(
-    () => [
-      ...customRules,
-      ...bossAsCatalogItems,
-      ...DEFAULT_FISCAL_RULES.filter((r) => !hiddenDefaultIds.includes(r.id)),
-    ],
-    [customRules, bossAsCatalogItems, hiddenDefaultIds]
+    () => [...fiscalRules, ...bossAsCatalogItems],
+    [fiscalRules, bossAsCatalogItems]
   )
 
   const availableActivities = useMemo(() => {
     const set = new Set<string>(ACTIVITY_TYPES)
-    for (const r of [...customRules, ...bossAsCatalogItems]) {
+    for (const r of [...customFiscalRules, ...bossAsCatalogItems]) {
       for (const act of r.activityTypes) set.add(act)
     }
     return Array.from(set)
-  }, [customRules, bossAsCatalogItems])
+  }, [customFiscalRules, bossAsCatalogItems])
 
   const filteredRules = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -479,7 +466,9 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
           initialActivity={selectedActivity}
           availableActivities={availableActivities}
           onClose={() => setIsAddModalOpen(false)}
-          onCreate={(rule) => setCustomRules((prev) => [rule, ...prev])}
+          onCreate={(rule) => {
+            void saveFiscalRulesState([rule, ...customFiscalRules])
+          }}
         />
       )}
     </div>

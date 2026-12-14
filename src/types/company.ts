@@ -86,6 +86,20 @@ export interface ArborescenceEdge {
   lineStyle: EdgeStyleType
   curveType: EdgeCurveType
   animated: boolean
+  /** Type de lien : flux monétaire (défaut) ou lien de détention capitalistique */
+  edgeKind?: 'flow' | 'ownership'
+  /** Mode de saisie du montant en simulation */
+  inputMode?: 'FIXED' | 'PERCENT_OF_PROFIT' | 'RESIDUAL'
+  /** Montant numérique en € (FIXED) ou % (PERCENT_OF_PROFIT) */
+  numericAmount?: number
+  /** % de détention capitalistique (pour edgeKind = 'ownership') */
+  holdingPercent?: number
+  /** Durée de détention en années (pour edgeKind = 'ownership') */
+  holdingYears?: number
+  /** Option fiscale spécifique à ce flux */
+  taxOption?: 'PFU' | 'BAREME'
+  /** Surcharges d'activation/désactivation de règles fiscales par ID */
+  ruleOverrides?: Record<string, boolean>
 }
 
 export interface CompanyToast {

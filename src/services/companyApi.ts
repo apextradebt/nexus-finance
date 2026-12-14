@@ -1,5 +1,6 @@
 import { apiFetch, apiUploadFormData } from './session'
-import type { FlowModel } from '../fiscal/types'
+import type { ScenarioParams } from '../engine/types'
+import type { FiscalRuleItem } from '../data/fiscalRulesCatalog'
 import { getApiBaseUrl } from './apiConfig'
 import type {
   ArborescenceEdge,
@@ -77,7 +78,14 @@ export interface ApiArborescenceState {
   nodes: ArborescenceNode[]
   edges: ArborescenceEdge[]
   simulationAmount?: number
-  flowModel?: Partial<FlowModel>
+  flowModel?: Record<string, unknown>
+  scenarioParams?: ScenarioParams
+  updatedAt?: string
+}
+
+export interface ApiFiscalRulesState {
+  customRules: FiscalRuleItem[]
+  hiddenDefaultIds: string[]
   updatedAt?: string
 }
 
@@ -330,9 +338,25 @@ export const companyApi = {
     nodes: ArborescenceNode[]
     edges: ArborescenceEdge[]
     simulationAmount?: number
-    flowModel?: FlowModel
+    flowModel?: Record<string, unknown>
+    scenarioParams?: ScenarioParams
   }): Promise<ApiArborescenceState> {
     return requestCompanyJson<ApiArborescenceState>('/companies/arborescence', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  // 4b. Règles fiscales exécutables / personnalisées (.fiscal-rules.json sur Nextcloud)
+  fetchFiscalRules(): Promise<ApiFiscalRulesState> {
+    return requestCompanyJson<ApiFiscalRulesState>('/companies/fiscal-rules')
+  },
+
+  saveFiscalRules(payload: {
+    customRules: FiscalRuleItem[]
+    hiddenDefaultIds: string[]
+  }): Promise<ApiFiscalRulesState> {
+    return requestCompanyJson<ApiFiscalRulesState>('/companies/fiscal-rules', {
       method: 'PUT',
       body: JSON.stringify(payload),
     })

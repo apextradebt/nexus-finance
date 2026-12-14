@@ -1,4 +1,14 @@
 import type { EntityType } from '../types/company'
+import type {
+  ActorKind,
+  CalculationType,
+  ExecutableFiscalRule,
+  FlowType,
+  PublicodesValidationStatus,
+  RuleCondition,
+  RuleParameters,
+  TaxDestination,
+} from '../engine/types'
 
 export type RuleStatus = 'ok' | 'cond' | 'no' | 'later'
 
@@ -22,7 +32,7 @@ export const ALL_ENTITY_TYPES: EntityType[] = [
   'Compte perso',
 ]
 
-export interface FiscalRuleItem {
+export interface FiscalRuleItem extends ExecutableFiscalRule {
   id: string
   title: string
   status: RuleStatus
@@ -31,10 +41,22 @@ export interface FiscalRuleItem {
   activityTypes: string[]
   sourceLabel?: string
   sourceUrl?: string
+  legiArticleId?: string
   /** Date ISO YYYY-MM-DD de fin de validité / révision annuelle (optionnelle : vide = permanente) */
   validUntil?: string
   isCustom?: boolean
   isBossRule?: boolean
+  // Champs d'exécution mathématique
+  executable?: boolean
+  flowTypes?: FlowType[]
+  sourceActorTypes?: ActorKind[]
+  targetActorTypes?: ActorKind[]
+  conditions?: RuleCondition[]
+  calculationType?: CalculationType
+  parameters?: RuleParameters
+  executionPriority?: number
+  taxDestination?: TaxDestination
+  validationStatus?: PublicodesValidationStatus
 }
 
 export interface RuleValidityInfo {
@@ -136,39 +158,106 @@ export const RULE_STATUS_META: Record<
 export const DEFAULT_FISCAL_RULES: FiscalRuleItem[] = [
   {
     id: 'regle-salaire-dirigeant',
-    title: 'Salaire du dirigeant',
+    title: 'Salaire du dirigeant (Président SAS)',
     status: 'ok',
     description:
-      'Assimilé salarié (président ou DG de SAS). 600 h × SMIC brut par an valident 4 trimestres. Retraite de base maximale à partir de 1 PASS.',
+      'Assimilé salarié (président ou DG de SAS). Calculé via Publicodes (modele-social URSSAF). 600 h × SMIC brut par an valident 4 trimestres.',
     entityTypes: ['SAS', 'Holding'],
     activityTypes: ['Toutes activités'],
     sourceLabel: 'BOSS — Assiette générale & PASS',
     sourceUrl: 'https://boss.gouv.fr',
     validUntil: '2026-12-31',
+    executable: true,
+    flowTypes: ['SALAIRE'],
+    sourceActorTypes: ['SAS', 'Holding', 'SARL', 'EURL'],
+    targetActorTypes: ['Compte perso'],
+    calculationType: 'PUBLICODES',
+    parameters: {
+      publicodesRule: 'sas_president_salary',
+      rate: 0.45,
+      passCeiling: 47100,
+      smicAnnual: 21622,
+    },
+    executionPriority: 20,
+    taxDestination: 'URSSAF',
   },
   {
     id: 'regle-dividendes',
-    title: 'Dividendes (PFU / Barème)',
+    title: 'Dividendes — PFU (Flat Tax 31,4 %)',
     status: 'ok',
     description:
-      "PFU 31,4 % depuis le 01/01/2026 (12,8 % IR + 18,6 % prélèvements sociaux), ou option au barème progressif avec abattement de 40 %.",
+      "PFU 31,4 % depuis le 01/01/2026 (12,8 % IR + 18,6 % prélèvements sociaux) sur les dividendes versés à une personne physique.",
     entityTypes: ['SAS', 'Holding', 'SARL', 'EURL', 'Compte perso'],
     activityTypes: ['Toutes activités'],
     sourceLabel: 'BOFiP — Revenus distribués (CGI art. 200 A)',
     sourceUrl: 'https://bofip.impots.gouv.fr',
+    legiArticleId: 'CGI-200-A',
     validUntil: '2026-12-31',
+    executable: true,
+    flowTypes: ['DIVIDENDES'],
+    sourceActorTypes: ['SAS', 'Holding', 'SARL', 'EURL', 'SCI'],
+    targetActorTypes: ['Compte perso'],
+    conditions: [{ taxOption: 'PFU' }],
+    calculationType: 'FIXED_RATE',
+    parameters: { rate: 0.314 },
+    executionPriority: 50,
+    taxDestination: 'ETAT_FISC',
+  },
+  {
+    id: 'regle-dividendes-bareme',
+    title: 'Dividendes — Option barème IR (abattement 40 %)',
+    status: 'cond',
+    description:
+      "Option au barème progressif de l'impôt sur le revenu après abattement de 40 % sur les dividendes éligibles (CGI art. 158-3-2°).",
+    entityTypes: ['SAS', 'Holding', 'SARL', 'EURL', 'Compte perso'],
+    activityTypes: ['Toutes activités'],
+    sourceLabel: 'BOFiP — CGI art. 158-3-2°',
+    sourceUrl: 'https://bofip.impots.gouv.fr',
+    legiArticleId: 'CGI-158-3-2',
+    validUntil: '2026-12-31',
+    executable: true,
+    flowTypes: ['DIVIDENDES'],
+    sourceActorTypes: ['SAS', 'Holding', 'SARL', 'EURL', 'SCI'],
+    targetActorTypes: ['Compte perso'],
+    conditions: [{ taxOption: 'BAREME' }],
+    calculationType: 'PROGRESSIVE_BRACKETS',
+    parameters: {
+      abatementRate: 0.4,
+      brackets: [
+        { upTo: 11497, rate: 0 },
+        { upTo: 29315, rate: 0.11 },
+        { upTo: 83823, rate: 0.3 },
+        { upTo: 180294, rate: 0.41 },
+        { upTo: null, rate: 0.45 },
+      ],
+    },
+    executionPriority: 50,
+    taxDestination: 'ETAT_FISC',
   },
   {
     id: 'regle-is-reduit',
-    title: 'IS à taux réduit (15 %)',
+    title: 'IS PME — Taux réduit 15 % puis 25 %',
     status: 'ok',
     description:
-      "15 % jusqu'à 42 500 € de bénéfice si le CA est sous 10 M€ et le capital détenu à 75 % au moins par des personnes physiques (directement ou via holdings éligibles).",
+      "15 % jusqu'à 42 500 € de bénéfice puis 25 % au-delà (CA < 10 M€, capital libéré détenu ≥ 75 % par personnes physiques).",
     entityTypes: ['SAS', 'Holding', 'SARL', 'EURL', 'SCI'],
     activityTypes: ['Toutes activités'],
     sourceLabel: 'Légifrance — CGI art. 219 I-b',
     sourceUrl: 'https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000046860587',
+    legiArticleId: 'LEGIARTI000046860587',
     validUntil: '2026-12-31',
+    executable: true,
+    flowTypes: ['IS'],
+    sourceActorTypes: ['SAS', 'Holding', 'SARL', 'EURL', 'SCI'],
+    calculationType: 'PROGRESSIVE_BRACKETS',
+    parameters: {
+      brackets: [
+        { upTo: 42500, rate: 0.15 },
+        { upTo: null, rate: 0.25 },
+      ],
+    },
+    executionPriority: 30,
+    taxDestination: 'ETAT_FISC',
   },
   {
     id: 'regle-associes-50-50',
@@ -180,17 +269,49 @@ export const DEFAULT_FISCAL_RULES: FiscalRuleItem[] = [
     activityTypes: ['Toutes activités'],
     sourceLabel: 'Légifrance — Code de commerce art. L227-10',
     sourceUrl: 'https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000038799640',
+    legiArticleId: 'LEGIARTI000038799640',
   },
   {
     id: 'regle-mere-fille',
-    title: 'Régime mère-fille',
+    title: 'Régime mère-fille (QPFC 5 %)',
     status: 'ok',
     description:
-      "5 % du capital au moins, détenu pendant 2 ans : seuls 5 % des dividendes remontés (quote-part de frais et charges) sont taxés à l'IS de la holding.",
+      "5 % du capital au moins, détenu pendant 2 ans : 95 % des dividendes remontés sont exonérés ; seule la quote-part de frais et charges de 5 % est taxée à l'IS (1,25 % effectif).",
     entityTypes: ['Holding'],
     activityTypes: ['Holding / Gestion', 'Toutes activités'],
     sourceLabel: 'BOFiP — CGI art. 145 & 216',
     sourceUrl: 'https://bofip.impots.gouv.fr/bofip/1970-PGP.html',
+    legiArticleId: 'CGI-145-216',
+    executable: true,
+    flowTypes: ['DIVIDENDES'],
+    sourceActorTypes: ['SAS', 'SARL', 'EURL', 'SCI'],
+    targetActorTypes: ['Holding'],
+    conditions: [{ minHoldingPercent: 5, minHoldingYears: 2 }],
+    calculationType: 'MERE_FILLE_QPFC',
+    parameters: { qpfRate: 0.05, isRate: 0.25 },
+    executionPriority: 40,
+    taxDestination: 'ETAT_FISC',
+  },
+  {
+    id: 'regle-dividendes-hors-mere-fille',
+    title: 'Dividendes société → Holding hors mère-fille (IS 25 %)',
+    status: 'cond',
+    description:
+      "Si la détention capitalistique est inférieure à 5 %, le régime mère-fille ne s'applique pas : les dividendes remontés sont intégralement soumis à l'IS chez la société bénéficiaire.",
+    entityTypes: ['Holding', 'SAS'],
+    activityTypes: ['Holding / Gestion', 'Toutes activités'],
+    sourceLabel: 'BOFiP — CGI art. 216 (droit commun)',
+    sourceUrl: 'https://bofip.impots.gouv.fr/bofip/1970-PGP.html',
+    legiArticleId: 'CGI-216',
+    executable: true,
+    flowTypes: ['DIVIDENDES'],
+    sourceActorTypes: ['SAS', 'SARL', 'EURL', 'SCI'],
+    targetActorTypes: ['Holding', 'SAS', 'SARL'],
+    conditions: [{ maxHoldingPercent: 5 }],
+    calculationType: 'FIXED_RATE',
+    parameters: { rate: 0.25 },
+    executionPriority: 40,
+    taxDestination: 'ETAT_FISC',
   },
   {
     id: 'regle-integration-fiscale',
