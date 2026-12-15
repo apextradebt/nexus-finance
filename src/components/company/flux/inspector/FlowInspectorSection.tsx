@@ -6,10 +6,11 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { formatEuros, type FluxResult } from '../../../../engine'
-import type { ArborescenceEdge } from '../../../../types/company'
+import type { ArborescenceEdge, EdgeCurveType } from '../../../../types/company'
 import type { FiscalRuleItem } from '../../../../data/fiscalRulesCatalog'
 import { openExternalUrl } from '../../../../utils/openExternalUrl'
 import { SegmentedToggle } from '../../../common'
+import { EdgeGeometryControls } from '../EdgeGeometryControls'
 import { MereFilleCard } from './MereFilleCard'
 
 interface FlowInspectorSectionProps {
@@ -21,6 +22,10 @@ interface FlowInspectorSectionProps {
   ruleById: Map<string, FiscalRuleItem>
   onToggleRuleOverride: (edgeId: string, ruleId: string, enabled: boolean) => void
   onUpdateEdgeTaxOption: (edgeId: string, taxOption: 'PFU' | 'BAREME' | undefined) => void
+  onUpdateEdgeGeometry: (
+    edgeId: string,
+    patch: { curveType?: EdgeCurveType; sourceHandle?: string; targetHandle?: string },
+  ) => void
   onUpsertOwnership: (
     ownerId: string,
     targetId: string,
@@ -40,6 +45,7 @@ export const FlowInspectorSection: React.FC<FlowInspectorSectionProps> = ({
   ruleById,
   onToggleRuleOverride,
   onUpdateEdgeTaxOption,
+  onUpdateEdgeGeometry,
   onUpsertOwnership,
 }) => {
   const currentTaxToggle: TaxOptionToggleValue = rawEdge.taxOption ?? 'DEFAULT'
@@ -238,6 +244,25 @@ export const FlowInspectorSection: React.FC<FlowInspectorSectionProps> = ({
             </div>
           ))}
         </div>
+      </div>
+
+      {/* Forme et ancrage de la flèche */}
+      <div className="pt-3 border-t border-slate-200/70 dark:border-slate-800">
+        <EdgeGeometryControls
+          isDark={isDark}
+          curveType={rawEdge.curveType ?? 'default'}
+          sourceHandle={rawEdge.sourceHandle}
+          targetHandle={rawEdge.targetHandle}
+          onChangeCurveType={(curveType) =>
+            onUpdateEdgeGeometry(rawEdge.id, { curveType })
+          }
+          onChangeSourceHandle={(sourceHandle) =>
+            onUpdateEdgeGeometry(rawEdge.id, { sourceHandle })
+          }
+          onChangeTargetHandle={(targetHandle) =>
+            onUpdateEdgeGeometry(rawEdge.id, { targetHandle })
+          }
+        />
       </div>
     </div>
   )

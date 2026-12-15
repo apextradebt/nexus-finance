@@ -65,6 +65,14 @@ export function matchRulesForFlow(
   ctx: FluxContext,
   rules: ExecutableFiscalRule[],
 ): MatchedRulesResult {
+  const flowOverrides = ctx.flow.ruleOverrides ?? {}
+  const sourceOverrides = ctx.sourceActor.ruleOverrides ?? {}
+  const targetOverrides = ctx.targetActor.ruleOverrides ?? {}
+  const actorExplicitRuleIds = new Set<string>([
+    ...(ctx.sourceActor.ruleIds ?? []),
+    ...(ctx.targetActor.ruleIds ?? []),
+  ])
+
   const matched = rules
     .filter((rule) => {
       if (!rule.executable) return false
@@ -86,7 +94,16 @@ export function matchRulesForFlow(
         return false
       }
 
+      // Si explicitement activée sur l'un des acteurs (via actor.rules ou override = true)
+      const explicitlyAttached =
+        actorExplicitRuleIds.has(rule.id) ||
+        sourceOverrides[rule.id] === true ||
+        targetOverrides[rule.id] === true
+
       if (rule.conditions && rule.conditions.length > 0) {
+        if (explicitlyAttached && rule.calculationType === 'MERE_FILLE_QPFC') {
+          return true
+        }
         return rule.conditions.every((cond) => matchesCondition(cond, ctx))
       }
 
@@ -94,12 +111,14 @@ export function matchRulesForFlow(
     })
     .sort((a, b) => (a.executionPriority ?? 50) - (b.executionPriority ?? 50))
 
-  const overrides = ctx.flow.ruleOverrides ?? {}
   const activeRules: ExecutableFiscalRule[] = []
   const disabledRuleIds: string[] = []
 
   for (const rule of matched) {
-    if (overrides[rule.id] === false) {
+    const disabledByActor =
+      (sourceOverrides[rule.id] === false || targetOverrides[rule.id] === false) &&
+      flowOverrides[rule.id] !== true
+    if (flowOverrides[rule.id] === false || disabledByActor) {
       disabledRuleIds.push(rule.id)
     } else {
       activeRules.push(rule)

@@ -21,6 +21,7 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { actorNodeTypes } from './graph/ActorNode'
+import { flowEdgeTypes } from './graph/DraggableFlowEdge'
 import { ActorEditModal } from './graph/ActorEditModal'
 import { AddActorModal } from './graph/AddActorModal'
 import { SchemaEdgeModal } from './graph/SchemaEdgeModal'
@@ -178,6 +179,7 @@ const CompanySchemaNetworkInner: React.FC<CompanySchemaNetworkViewProps> = ({
             nodes={nodes}
             edges={edges}
             nodeTypes={actorNodeTypes}
+            edgeTypes={flowEdgeTypes}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onNodeDragStop={handleNodeDragStop}

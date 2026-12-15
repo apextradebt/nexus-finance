@@ -72,8 +72,14 @@ export interface ArborescenceNode {
   subtitle?: string
   tag?: string
   entityId?: string
+  /** Régime fiscal explicite (IS ou IR) */
+  taxRegime?: 'IS' | 'IR'
   /** Option fiscale personnelle sur les dividendes reçus (prioritaire sur le défaut du scénario) */
   taxOption?: 'PFU' | 'BAREME'
+  /** Règles fiscales explicitement rattachées à cet acteur */
+  ruleIds?: string[]
+  /** Activation/désactivation manuelle de règles fiscales sur cet acteur */
+  ruleOverrides?: Record<string, boolean>
 }
 
 export interface ArborescenceEdge {
@@ -102,6 +108,8 @@ export interface ArborescenceEdge {
   taxOption?: 'PFU' | 'BAREME'
   /** Surcharges d'activation/désactivation de règles fiscales par ID */
   ruleOverrides?: Record<string, boolean>
+  /** Décalage manuel (x, y) de la bulle de la flèche sur le canevas */
+  labelOffset?: { x: number; y: number }
 }
 
 export interface CompanyToast {

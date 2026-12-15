@@ -124,6 +124,10 @@ export interface RuleParameters {
   isRate?: number
   /** Abattement décimal (ex: 0.40 pour 40 % sur dividendes au barème) */
   abatementRate?: number
+  /** Prélèvements sociaux sur le montant brut (ex: 0.186 pour 18,6 % en 2026) */
+  socialLeviesRate?: number
+  /** CSG déductible du revenu imposable à l'IR (ex: 0.068 pour 6,8 %) */
+  deductibleCsgRate?: number
   /** Plafond annuel de la Sécurité Sociale (PASS 2026) */
   passCeiling?: number
   /** SMIC annuel brut de référence */
@@ -174,6 +178,10 @@ export interface ActorNode {
   entityId?: string
   /** Option fiscale spécifique à cet acteur (ex: Personne physique : PFU ou Barème) */
   taxOption?: 'PFU' | 'BAREME'
+  /** Règles fiscales explicitement attachées à cet acteur */
+  ruleIds?: string[]
+  /** Surcharges on/off de règles fiscales sur cet acteur */
+  ruleOverrides?: Record<string, boolean>
 }
 
 export interface OwnershipEdge {

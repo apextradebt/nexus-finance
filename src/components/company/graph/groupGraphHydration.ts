@@ -6,6 +6,7 @@ import type {
 } from '../../../types/company'
 import {
   buildStyledFlowEdge,
+  computeDirectionalHandles,
   serializeGraphEdges,
   serializeGraphNodes,
   type ActorNodeType,
@@ -60,14 +61,16 @@ export function hydrateGroupNodes({
         subtitle: sn.subtitle,
         tag: sn.tag,
         entityId: sn.entityId || linkedEntity?.id,
+        taxRegime: sn.taxRegime,
         taxOption: sn.taxOption,
+        ruleIds: sn.ruleIds,
+        ruleOverrides: sn.ruleOverrides,
         isDark,
         isActive: Boolean(linkedEntity && activeEntityId === linkedEntity.id),
         isSimulation,
         onSelect: () => {
-          if (isSimulation) onInspectActor(sn.id)
-          else if (linkedEntity) selectEntity(linkedEntity.id)
-          else onInspectActor(sn.id)
+          if (linkedEntity) selectEntity(linkedEntity.id)
+          onInspectActor(sn.id)
         },
         onEdit: sn.id === 'client-input' ? undefined : () => onEditNode(sn.id),
       },
@@ -78,14 +81,28 @@ export function hydrateGroupNodes({
 export function hydrateGroupEdges(
   savedEdges: ArborescenceEdge[],
   isDark: boolean,
+  savedNodes: ArborescenceNode[] = [],
 ): FlowEdgeType[] {
-  return savedEdges.map((se) =>
-    buildStyledFlowEdge({
+  const posById = new Map(savedNodes.map((n) => [n.id, n.position]))
+  const pairCounter = new Map<string, number>()
+
+  return savedEdges.map((se) => {
+    const key = `${se.source}->${se.target}`
+    const parallelIndex = se.edgeKind === 'ownership' ? 0 : (pairCounter.get(key) ?? 0)
+    if (se.edgeKind !== 'ownership') {
+      pairCounter.set(key, parallelIndex + 1)
+    }
+    const routed = computeDirectionalHandles(
+      posById.get(se.source),
+      posById.get(se.target),
+      parallelIndex,
+    )
+    return buildStyledFlowEdge({
       id: se.id,
       source: se.source,
       target: se.target,
-      sourceHandle: se.sourceHandle,
-      targetHandle: se.targetHandle,
+      sourceHandle: se.sourceHandle || routed.sourceHandle,
+      targetHandle: se.targetHandle || routed.targetHandle,
       isDark,
       config: {
         edgeKind: se.edgeKind,
@@ -96,13 +113,33 @@ export function hydrateGroupEdges(
         holdingYears: se.holdingYears,
         taxOption: se.taxOption,
         ruleOverrides: se.ruleOverrides,
+        labelOffset: se.labelOffset,
         amount: se.amount,
         color: se.color,
         lineStyle: se.lineStyle,
-        curveType: se.curveType,
+        curveType: se.sourceHandle ? se.curveType : routed.curveType,
         animated: se.animated,
       },
-    }),
+    })
+  })
+}
+
+export function decorateInteractiveEdges(
+  edges: FlowEdgeType[],
+  onLabelDragStop: (edgeId: string, offset: { x: number; y: number } | undefined) => void,
+  onPillClick: (edgeId: string) => void,
+): FlowEdgeType[] {
+  return edges.map((edge) =>
+    edge.data
+      ? {
+          ...edge,
+          data: {
+            ...edge.data,
+            onLabelDragStop,
+            onPillClick,
+          },
+        }
+      : edge,
   )
 }
 

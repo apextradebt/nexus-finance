@@ -54,10 +54,10 @@ export const DEFAULT_FISCAL_RULES: FiscalRuleItem[] = [
   },
   {
     id: 'regle-dividendes-bareme',
-    title: 'Dividendes — Option barème IR (abattement 40 %)',
+    title: 'Dividendes — Option barème IR (abattement 40 % + PS 18,6 %)',
     status: 'cond',
     description:
-      "Option au barème progressif de l'impôt sur le revenu après abattement de 40 % sur les dividendes éligibles (CGI art. 158-3-2°).",
+      "Option au barème progressif de l'IR après abattement de 40 % et déduction de la CSG (6,8 %), plus prélèvements sociaux de 18,6 % sur le brut (CGI art. 158-3-2°).",
     entityTypes: ['SAS', 'Holding', 'SARL', 'EURL', 'Compte perso'],
     activityTypes: ['Toutes activités'],
     sourceLabel: 'BOFiP — CGI art. 158-3-2°',
@@ -72,6 +72,8 @@ export const DEFAULT_FISCAL_RULES: FiscalRuleItem[] = [
     calculationType: 'PROGRESSIVE_BRACKETS',
     parameters: {
       abatementRate: 0.4,
+      socialLeviesRate: 0.186,
+      deductibleCsgRate: 0.068,
       brackets: [
         { upTo: 11497, rate: 0 },
         { upTo: 29315, rate: 0.11 },

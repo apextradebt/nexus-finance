@@ -10,6 +10,7 @@ import type {
   ArborescenceNode,
   ArborescenceEdge,
   CompanyToast,
+  EdgeCurveType,
 } from '../../types/company'
 import type { CreateCompanyRulePayload } from '../../services/companyApi'
 import type { ScenarioParams, SimulationResult } from '../../engine'
@@ -129,6 +130,23 @@ export interface CompanyContextType {
     targetId: string,
     holdingPercent: number,
     holdingYears?: number,
+  ) => void
+  toggleActorRuleOverride: (nodeId: string, ruleId: string, enabled: boolean) => void
+  addActorRule: (nodeId: string, ruleId: string) => void
+  removeActorRule: (nodeId: string, ruleId: string) => void
+  importScenarioGraph: (
+    nodes: ArborescenceNode[],
+    edges: ArborescenceEdge[],
+    scenario: ScenarioParams,
+    testModeOnly: boolean,
+  ) => void
+  updateEdgeGeometry: (
+    edgeId: string,
+    patch: {
+      curveType?: EdgeCurveType
+      sourceHandle?: string
+      targetHandle?: string
+    },
   ) => void
   fiscalRules: FiscalRuleItem[]
   customFiscalRules: FiscalRuleItem[]

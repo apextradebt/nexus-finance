@@ -20,8 +20,12 @@ export const SimulationInspectorDrawer: React.FC<{
     scenarioParams,
     toggleEdgeRuleOverride,
     updateEdgeTaxOption,
+    updateEdgeGeometry,
     updateNodeTaxOption,
     upsertOwnershipEdge,
+    toggleActorRuleOverride,
+    addActorRule,
+    removeActorRule,
     persistArborescence,
     simulationAmount,
   } = useCompany()
@@ -123,6 +127,7 @@ export const SimulationInspectorDrawer: React.FC<{
               ruleById={ruleById}
               onToggleRuleOverride={toggleEdgeRuleOverride}
               onUpdateEdgeTaxOption={updateEdgeTaxOption}
+              onUpdateEdgeGeometry={updateEdgeGeometry}
               onUpsertOwnership={upsertOwnershipEdge}
             />
           )}
@@ -134,8 +139,12 @@ export const SimulationInspectorDrawer: React.FC<{
               rawNode={rawNode}
               isEtatNode={inspectedItem.id === '__etat__'}
               simulationResult={simulationResult}
+              fiscalRules={fiscalRules}
               defaultTaxOption={scenarioParams.defaultTaxOption}
               onUpdateNodeTaxOption={updateNodeTaxOption}
+              onToggleActorRule={toggleActorRuleOverride}
+              onAddActorRule={addActorRule}
+              onRemoveActorRule={removeActorRule}
               onRenameNode={handleRenameNode}
             />
           )}

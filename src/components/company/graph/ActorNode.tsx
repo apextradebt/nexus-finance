@@ -121,7 +121,7 @@ export const ActorNode: React.FC<NodeProps<ActorNodeType>> = ({
                 : ''
           }`}
         >
-          {category === 'client' ? `+${formatEuros(amount)}` : formatEuros(amount)}
+          {category === 'client' ? `+${formatEuros(Math.abs(amount))}` : formatEuros(amount)}
         </p>
       )}
 

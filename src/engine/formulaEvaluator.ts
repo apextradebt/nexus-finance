@@ -205,15 +205,31 @@ export function evaluateRuleFormula(
 
     case 'PROGRESSIVE_BRACKETS': {
       const abatement = params.abatementRate ?? 0
-      const taxableBase = base * (1 - abatement)
-      const { total, lines } = evaluateProgressiveBrackets(
+      const socialLeviesRate = params.socialLeviesRate ?? 0
+      const deductibleCsgRate = params.deductibleCsgRate ?? 0
+
+      const socialLevies = base * socialLeviesRate
+      const deductibleCsg = base * deductibleCsgRate
+      const taxableBase = Math.max(0, base * (1 - abatement) - deductibleCsg)
+
+      const { total: irTotal, lines } = evaluateProgressiveBrackets(
         taxableBase,
         params.brackets ?? [],
       )
+      const total = socialLevies + irTotal
       const trace: string[] = []
-      if (abatement > 0) {
+      if (socialLeviesRate > 0) {
         trace.push(
-          `Abattement ${formatPercent(abatement)} : ${formatEuros(base)} → assiette ${formatEuros(taxableBase)}`,
+          `Prélèvements sociaux (${formatPercent(socialLeviesRate)}) sur ${formatEuros(base)} = ${formatEuros(socialLevies)}`,
+        )
+      }
+      if (abatement > 0 || deductibleCsgRate > 0) {
+        const csgNote =
+          deductibleCsgRate > 0
+            ? ` et CSG déductible (${formatPercent(deductibleCsgRate)} = -${formatEuros(deductibleCsg)})`
+            : ''
+        trace.push(
+          `Assiette IR après abattement ${formatPercent(abatement)}${csgNote} : ${formatEuros(taxableBase)}`,
         )
       }
       trace.push(...lines)

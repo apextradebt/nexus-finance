@@ -8,6 +8,7 @@ import {
 } from '../../../engine'
 import {
   buildStyledFlowEdge,
+  computeDirectionalHandles,
   type ActorNodeType,
   type FlowEdgeType,
 } from './graphHelpers'
@@ -53,7 +54,14 @@ export function buildSimulationDisplayGraph({
       ...n,
       data: {
         ...n.data,
-        amount: account ? account.tresorerieNette : n.data.amount,
+        amount:
+          n.data.category === 'client'
+            ? account
+              ? Math.abs(account.tresorerieNette)
+              : n.data.amount
+            : account
+              ? account.tresorerieNette
+              : n.data.amount,
         isSimulation: true,
         onSelect: () => onInspectActor(n.id),
       },
@@ -95,27 +103,50 @@ export function buildSimulationDisplayGraph({
     ...simulationResult.fluxResults.map((fr) => fr.montantBrut),
   )
 
+  const nodePosById = new Map(allNodes.map((n) => [n.id, n.position]))
+  const flowPairCounter = new Map<string, number>()
+
   const simEdges: FlowEdgeType[] = edges.map((edge) => {
     const data = edge.data
     if (!data) return edge
 
     if (data.edgeKind === 'ownership') {
+      const routed = computeDirectionalHandles(
+        nodePosById.get(edge.source),
+        nodePosById.get(edge.target),
+        0,
+      )
       return {
         ...buildStyledFlowEdge({
           id: edge.id,
           source: edge.source,
           target: edge.target,
-          sourceHandle: edge.sourceHandle,
-          targetHandle: edge.targetHandle,
-          config: { ...data, animated: false },
+          sourceHandle: edge.sourceHandle || routed.sourceHandle,
+          targetHandle: edge.targetHandle || routed.targetHandle,
+          config: {
+            ...data,
+            curveType: edge.sourceHandle || data.curveType !== 'default' ? data.curveType : routed.curveType,
+            animated: false,
+          },
           isDark,
           labelOverride: `${data.holdingPercent ?? 0} %`,
-          strokeWidth: 1.4,
+          strokeWidth: 1.5,
           opacity: 0.35,
+          arrowSize: 14,
         }),
         deletable: false,
       }
     }
+
+    const pairKey = `${edge.source}->${edge.target}`
+    const parallelIndex = flowPairCounter.get(pairKey) ?? 0
+    flowPairCounter.set(pairKey, parallelIndex + 1)
+
+    const routed = computeDirectionalHandles(
+      nodePosById.get(edge.source),
+      nodePosById.get(edge.target),
+      parallelIndex,
+    )
 
     const fr = fluxResultById.get(edge.id)
     const ft = inferFlowTypeFromLegacyLabel(data.flowType)
@@ -123,53 +154,65 @@ export function buildSimulationDisplayGraph({
     const netAmount = fr ? fr.montantNetRecu : 0
     const label = `${shortLabel} • ${formatEuros(netAmount)}`
     const strokeWidth = fr
-      ? 2 + 4 * Math.sqrt(Math.max(0, fr.montantBrut) / maxFlowAmount)
-      : 1.8
+      ? Math.min(4.5, 1.5 + 3 * Math.sqrt(Math.max(0, fr.montantBrut) / maxFlowAmount))
+      : 1.5
 
     return {
       ...buildStyledFlowEdge({
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        sourceHandle: edge.sourceHandle,
-        targetHandle: edge.targetHandle,
-        config: { ...data, animated: netAmount > 0 },
+        sourceHandle: edge.sourceHandle || routed.sourceHandle,
+        targetHandle: edge.targetHandle || routed.targetHandle,
+        config: {
+          ...data,
+          curveType: edge.sourceHandle || data.curveType !== 'default' ? data.curveType : routed.curveType,
+          animated: netAmount > 0,
+        },
         isDark,
         labelOverride: label,
         strokeWidth,
         opacity: netAmount > 0 ? 1 : 0.45,
+        arrowSize: 14,
       }),
       deletable: false,
     }
   })
 
   if (hasEtat) {
+    const etatPos = nodePosById.get(ETAT_NODE_ID)
     for (const account of Object.values(simulationResult.accountsByActorId)) {
       const totalLevies =
         account.impotSocietes +
         account.cotisationsSociales +
         account.impotRevenu
       if (totalLevies <= 0) continue
+      const routed = computeDirectionalHandles(
+        nodePosById.get(account.actorId),
+        etatPos,
+        0,
+      )
       simEdges.push({
         ...buildStyledFlowEdge({
           id: `sim-tax-${account.actorId}`,
           source: account.actorId,
           target: ETAT_NODE_ID,
-          sourceHandle: 'bottom',
-          targetHandle: 'top',
+          sourceHandle: routed.sourceHandle,
+          targetHandle: routed.targetHandle,
           config: {
             edgeKind: 'flow',
             flowType: 'IS',
             color: '#EF4444',
             lineStyle: 'dashed',
-            curveType: 'default',
+            curveType: routed.curveType,
             animated: true,
             inspectActorId: account.actorId,
           },
           isDark,
           labelOverride: `Impôts • ${formatEuros(totalLevies)}`,
-          strokeWidth: 2.2,
+          strokeWidth: 2,
           opacity: 0.85,
+          arrowSize: 14,
         }),
         deletable: false,
       })

@@ -23,7 +23,10 @@ export interface ActorNodeData extends Record<string, unknown> {
   subtitle?: string
   tag?: string
   entityId?: string
+  taxRegime?: 'IS' | 'IR'
   taxOption?: 'PFU' | 'BAREME'
+  ruleIds?: string[]
+  ruleOverrides?: Record<string, boolean>
   isDark: boolean
   isActive?: boolean
   isSimulation?: boolean
@@ -47,6 +50,11 @@ export interface FlowEdgeData extends Record<string, unknown> {
   curveType: EdgeCurveType
   animated: boolean
   inspectActorId?: string
+  labelOffset?: { x: number; y: number }
+  displayLabel?: string
+  isDark?: boolean
+  onLabelDragStop?: (edgeId: string, offset: { x: number; y: number } | undefined) => void
+  onPillClick?: (edgeId: string) => void
 }
 
 export type ActorNodeType = Node<ActorNodeData, 'actor' | 'schemaNode'>
@@ -93,6 +101,40 @@ export function formatEditionEdgeLabel(config: FlowEdgeData): string {
   return shortLabel
 }
 
+export function computeDirectionalHandles(
+  sourcePos: { x: number; y: number } | undefined,
+  targetPos: { x: number; y: number } | undefined,
+  parallelIndex = 0,
+): { sourceHandle: string; targetHandle: string; curveType: EdgeCurveType } {
+  if (!sourcePos || !targetPos) {
+    return { sourceHandle: 'bottom', targetHandle: 'top', curveType: 'default' }
+  }
+  const dx = targetPos.x - sourcePos.x
+  const dy = targetPos.y - sourcePos.y
+  const isHorizontal = Math.abs(dx) >= Math.abs(dy)
+
+  if (parallelIndex === 0) {
+    if (isHorizontal) {
+      return dx >= 0
+        ? { sourceHandle: 'right', targetHandle: 'left', curveType: 'default' }
+        : { sourceHandle: 'left', targetHandle: 'right', curveType: 'default' }
+    }
+    return dy >= 0
+      ? { sourceHandle: 'bottom', targetHandle: 'top', curveType: 'default' }
+      : { sourceHandle: 'top', targetHandle: 'bottom', curveType: 'default' }
+  }
+
+  // Décalage propre pour les flux parallèles dans le même sens entre 2 mêmes acteurs
+  if (isHorizontal) {
+    return parallelIndex % 2 === 1
+      ? { sourceHandle: 'top', targetHandle: 'top', curveType: 'smoothstep' }
+      : { sourceHandle: 'bottom', targetHandle: 'bottom', curveType: 'smoothstep' }
+  }
+  return parallelIndex % 2 === 1
+    ? { sourceHandle: 'right', targetHandle: 'right', curveType: 'smoothstep' }
+    : { sourceHandle: 'left', targetHandle: 'left', curveType: 'smoothstep' }
+}
+
 export function buildStyledFlowEdge(params: {
   id: string
   source: string
@@ -116,11 +158,13 @@ export function buildStyledFlowEdge(params: {
     config,
     isDark,
     labelOverride,
-    strokeWidth = 2.2,
+    strokeWidth = 2,
     opacity = 1,
-    arrowSize = 16,
-    borderRadius = 10,
+    arrowSize = 14,
   } = params
+  const clampedWidth = Math.min(4.5, Math.max(1.5, strokeWidth))
+
+  const displayLabel = labelOverride ?? formatEditionEdgeLabel(config)
 
   return {
     id,
@@ -128,25 +172,11 @@ export function buildStyledFlowEdge(params: {
     target,
     sourceHandle: sourceHandle || undefined,
     targetHandle: targetHandle || undefined,
-    type: config.curveType,
+    type: 'draggableFlow',
     animated: config.animated,
-    label: labelOverride ?? formatEditionEdgeLabel(config),
-    labelStyle: {
-      fill: isDark ? '#F8FAFC' : '#1E293B',
-      fontWeight: 600,
-      fontSize: 11,
-    },
-    labelBgStyle: {
-      fill: isDark ? '#0F172A' : '#FFFFFF',
-      fillOpacity: 0.92,
-      stroke: config.color,
-      strokeWidth: 1,
-    },
-    labelBgPadding: [8, 4],
-    labelBgBorderRadius: borderRadius,
     style: {
       stroke: config.color,
-      strokeWidth,
+      strokeWidth: clampedWidth,
       strokeDasharray: getStrokeDasharray(config.lineStyle),
       opacity,
     },
@@ -156,7 +186,11 @@ export function buildStyledFlowEdge(params: {
       width: arrowSize,
       height: arrowSize,
     },
-    data: config,
+    data: {
+      ...config,
+      displayLabel,
+      isDark,
+    },
   }
 }
 
@@ -176,7 +210,10 @@ export function serializeGraphNodes(rfNodes: ActorNodeType[]): ArborescenceNode[
       subtitle: n.data.subtitle,
       tag: n.data.tag,
       entityId: n.data.entityId,
+      taxRegime: n.data.taxRegime,
       taxOption: n.data.taxOption,
+      ruleIds: n.data.ruleIds,
+      ruleOverrides: n.data.ruleOverrides,
     }))
 }
 
@@ -197,6 +234,7 @@ export function serializeGraphEdges(rfEdges: FlowEdgeType[]): ArborescenceEdge[]
       holdingYears: e.data?.holdingYears,
       taxOption: e.data?.taxOption,
       ruleOverrides: e.data?.ruleOverrides,
+      ...(e.data?.labelOffset ? { labelOffset: e.data.labelOffset } : {}),
       amount: e.data?.amount || undefined,
       color: e.data?.color || '#6366F1',
       lineStyle: e.data?.lineStyle || 'solid',

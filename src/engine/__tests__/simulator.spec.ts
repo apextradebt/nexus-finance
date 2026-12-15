@@ -257,5 +257,11 @@ describe('Moteur de simulation financière pur (src/engine)', () => {
     })
     const divDirigeant = withBaremePerson.fluxResults.find((f) => f.flowId === 'f-div-p')!
     expect(divDirigeant.appliedRules.some((r) => r.ruleId === 'regle-dividendes-bareme')).toBe(true)
+    // 50 000 € au Barème IR :
+    // PS 18,6 % = 9 300 € + CSG déductible 6,8 % = 3 400 €
+    // Assiette IR = 50 000 * 0,60 - 3 400 = 26 600 € -> IR = (26 600 - 11 497) * 11 % = 1 661,33 €
+    // Total prélèvements = 9 300 + 1 661,33 = 10 961 € -> Net reçu = 39 039 €
+    expect(divDirigeant.totalPrelevements).toBe(10961)
+    expect(divDirigeant.montantNetRecu).toBe(39039)
   })
 })

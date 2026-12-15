@@ -2,6 +2,7 @@ import React from 'react'
 import { Landmark, Pencil, Play, Sliders, Sparkles } from 'lucide-react'
 import { useCompany } from '../../../context/CompanyContext'
 import { formatEuros, formatPercent } from '../../../engine'
+import { ScenarioJsonAccordion } from './ScenarioJsonAccordion'
 
 export const SimulationSummaryPanel: React.FC<{ theme?: 'light' | 'dark' }> = ({
   theme = 'light',
@@ -132,28 +133,6 @@ export const SimulationSummaryPanel: React.FC<{ theme?: 'light' | 'dark' }> = ({
 
         <div>
           <label className="block text-[11px] font-medium text-slate-400 mb-1">
-            Chiffre d&apos;affaires par défaut (€/an)
-          </label>
-          <input
-            type="number"
-            min={0}
-            step={5000}
-            value={scenarioParams.globalRevenue ?? 100000}
-            onChange={(e) =>
-              updateScenarioParams({
-                globalRevenue: Math.max(0, Number(e.target.value) || 0),
-              })
-            }
-            className={`w-full px-3 py-2 rounded-xl text-xs font-semibold tabular-nums border focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-              isDark
-                ? 'bg-slate-800 border-slate-700 text-white'
-                : 'bg-slate-50 border-slate-200 text-slate-900'
-            }`}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[11px] font-medium text-slate-400 mb-1">
             Fiscalité dividendes perso
           </label>
           <div className="grid grid-cols-2 gap-1.5">
@@ -193,6 +172,9 @@ export const SimulationSummaryPanel: React.FC<{ theme?: 'light' | 'dark' }> = ({
             : 'Reliez deux acteurs pour créer un flux monétaire typé ou un lien de détention capitalistique.'}
         </span>
       </div>
+
+      {/* Accordéon discret Import / Export JSON */}
+      <ScenarioJsonAccordion isDark={isDark} />
     </aside>
   )
 }

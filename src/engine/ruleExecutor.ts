@@ -283,12 +283,23 @@ export function computeCompanyIS(
   }
 
   if (actor.taxRegime === 'IS' && resultatAvantIS > 0) {
-    const matchingIsRule = isRules.find(
+    const candidateIsRules = isRules.filter(
       (r) => !r.sourceActorTypes?.length || r.sourceActorTypes.includes(actor.actorType),
     )
+    const activeIsRule = candidateIsRules.find(
+      (r) => actor.ruleOverrides?.[r.id] !== false,
+    )
+    const allIsRulesExplicitlyDisabled =
+      candidateIsRules.length > 0 && !activeIsRule
 
-    if (matchingIsRule) {
-      const evalRes = evaluateRuleFormula(matchingIsRule, {
+    if (allIsRulesExplicitlyDisabled) {
+      acc.traceIS.push(`Calcul IS désactivé manuellement sur ${actor.name} : 0 €`)
+      distributableByActor.set(
+        actor.id,
+        Math.max(0, acc.entreesBrutes - acc.chargesDeductibles),
+      )
+    } else if (activeIsRule) {
+      const evalRes = evaluateRuleFormula(activeIsRule, {
         base: resultatAvantIS,
         holdingPercent: 0,
         holdingYears: 0,

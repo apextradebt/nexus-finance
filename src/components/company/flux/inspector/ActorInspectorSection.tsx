@@ -7,7 +7,9 @@ import {
   type SimulationResult,
 } from '../../../../engine'
 import type { ArborescenceNode } from '../../../../types/company'
+import type { FiscalRuleItem } from '../../../../data/fiscalRulesCatalog'
 import { SegmentedToggle } from '../../../common'
+import { ActorRulesSection } from './ActorRulesSection'
 
 interface ActorInspectorSectionProps {
   isDark: boolean
@@ -15,8 +17,12 @@ interface ActorInspectorSectionProps {
   rawNode: ArborescenceNode | null
   isEtatNode: boolean
   simulationResult: SimulationResult
+  fiscalRules: FiscalRuleItem[]
   defaultTaxOption: 'PFU' | 'BAREME'
   onUpdateNodeTaxOption: (nodeId: string, taxOption: 'PFU' | 'BAREME' | undefined) => void
+  onToggleActorRule: (nodeId: string, ruleId: string, enabled: boolean) => void
+  onAddActorRule: (nodeId: string, ruleId: string) => void
+  onRemoveActorRule: (nodeId: string, ruleId: string) => void
   onRenameNode: (nextLabel: string) => void
 }
 
@@ -28,8 +34,12 @@ export const ActorInspectorSection: React.FC<ActorInspectorSectionProps> = ({
   rawNode,
   isEtatNode,
   simulationResult,
+  fiscalRules,
   defaultTaxOption,
   onUpdateNodeTaxOption,
+  onToggleActorRule,
+  onAddActorRule,
+  onRemoveActorRule,
   onRenameNode,
 }) => {
   if (isEtatNode && !inspectedAccount) {
@@ -159,6 +169,19 @@ export const ActorInspectorSection: React.FC<ActorInspectorSectionProps> = ({
             size="xs"
           />
         </div>
+      )}
+
+      {rawNode && (
+        <ActorRulesSection
+          isDark={isDark}
+          inspectedAccount={inspectedAccount}
+          rawNode={rawNode}
+          simulationResult={simulationResult}
+          fiscalRules={fiscalRules}
+          onToggleActorRule={onToggleActorRule}
+          onAddActorRule={onAddActorRule}
+          onRemoveActorRule={onRemoveActorRule}
+        />
       )}
 
       {rawNode && (

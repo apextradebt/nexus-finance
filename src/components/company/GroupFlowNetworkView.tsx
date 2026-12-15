@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { FlowLinkModal } from './flux/FlowLinkModal'
 import { actorNodeTypes } from './graph/ActorNode'
+import { flowEdgeTypes } from './graph/DraggableFlowEdge'
 import { ActorEditModal } from './graph/ActorEditModal'
 import { AddActorModal } from './graph/AddActorModal'
 import {
@@ -56,6 +57,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
     handleNodesDelete,
     handleEdgesDelete,
     handleConnect,
+    handleReconnect,
     handleEdgeClick,
     modalLinkContext,
     editingEdgeId,
@@ -87,6 +89,7 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         nodes={displayGraph.nodes}
         edges={displayGraph.edges}
         nodeTypes={actorNodeTypes}
+        edgeTypes={flowEdgeTypes}
         nodesConnectable={!isSimulation}
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChange}
@@ -94,6 +97,9 @@ const GroupFlowNetworkInner: React.FC<GroupFlowNetworkViewProps> = ({
         onNodesDelete={handleNodesDelete}
         onEdgesDelete={handleEdgesDelete}
         onConnect={handleConnect}
+        edgesReconnectable
+        reconnectRadius={22}
+        onReconnect={handleReconnect}
         onEdgeClick={handleEdgeClick}
         connectionMode={ConnectionMode.Loose}
         forceColorMode={isDark ? 'dark' : 'light'}

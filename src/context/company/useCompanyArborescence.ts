@@ -19,6 +19,7 @@ import {
 } from './companyDefaults'
 import type { ArborescenceSnapshot } from './companyContextTypes'
 import { useCompanyFiscalRules } from './useCompanyFiscalRules'
+import { useArborescenceMutations } from './useArborescenceMutations'
 
 interface UseCompanyArborescenceParams {
   entities: CompanyEntity[]
@@ -321,6 +322,18 @@ export function useCompanyArborescence({
     pushToast('info', 'Arborescence réinitialisée et sauvegardée sur Nextcloud')
   }, [entities, persistArborescence, pushToast, simulationAmount])
 
+  const mutations = useArborescenceMutations({
+    latestArboRef,
+    setArborescenceNodes,
+    setArborescenceEdges,
+    setScenarioParams,
+    setSimulationAmountState,
+    setArborescenceVersion,
+    setInspectedItem,
+    persistArborescence,
+    pushToast,
+  })
+
   return {
     simulationAmount,
     setSimulationAmount,
@@ -342,6 +355,7 @@ export function useCompanyArborescence({
     updateEdgeTaxOption,
     updateNodeTaxOption,
     upsertOwnershipEdge,
+    ...mutations,
     fiscalRules,
     customFiscalRules,
     hiddenDefaultFiscalRuleIds,

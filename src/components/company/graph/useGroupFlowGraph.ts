@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   addEdge,
+  reconnectEdge,
   useEdgesState,
   useNodesState,
   type Connection,
@@ -19,6 +20,7 @@ import {
 } from './graphHelpers'
 import { buildSimulationDisplayGraph } from './simulationGraphBuilder'
 import {
+  decorateInteractiveEdges,
   hydrateGroupEdges,
   hydrateGroupNodes,
   resolveModalLinkContext,
@@ -89,7 +91,7 @@ export function useGroupFlowGraph({
     }),
   )
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdgeType>(
-    hydrateGroupEdges(arborescenceEdges, isDark),
+    hydrateGroupEdges(arborescenceEdges, isDark, arborescenceNodes),
   )
 
   useEffect(() => {
@@ -106,7 +108,7 @@ export function useGroupFlowGraph({
         onEditNode: setEditingNodeId,
       }),
     )
-    setEdges(hydrateGroupEdges(arborescenceEdges, isDark))
+    setEdges(hydrateGroupEdges(arborescenceEdges, isDark, arborescenceNodes))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arborescenceVersion])
 
@@ -132,9 +134,8 @@ export function useGroupFlowGraph({
             isSimulation,
             isActive: Boolean(linkedEntity && activeEntity?.id === linkedEntity.id),
             onSelect: () => {
-              if (isSimulation) onInspectActor(node.id)
-              else if (linkedEntity) selectEntity(linkedEntity.id)
-              else onInspectActor(node.id)
+              if (linkedEntity) selectEntity(linkedEntity.id)
+              onInspectActor(node.id)
             },
             onEdit:
               node.id === 'client-input'
@@ -211,15 +212,16 @@ export function useGroupFlowGraph({
   )
 
   const handleSaveLinkModal = (result: FlowLinkFormResult) => {
-    const config: FlowEdgeData = { ...result }
+    const { sourceHandle: nextSourceHandle, targetHandle: nextTargetHandle, ...edgeData } = result
+    const config: FlowEdgeData = { ...edgeData }
     let nextEdges = edges
     if (pendingConnection?.source && pendingConnection?.target) {
       const newEdge = buildStyledFlowEdge({
         id: `edge-${Date.now()}`,
         source: pendingConnection.source,
         target: pendingConnection.target,
-        sourceHandle: pendingConnection.sourceHandle,
-        targetHandle: pendingConnection.targetHandle,
+        sourceHandle: nextSourceHandle ?? pendingConnection.sourceHandle,
+        targetHandle: nextTargetHandle ?? pendingConnection.targetHandle,
         config,
         isDark,
       })
@@ -232,8 +234,8 @@ export function useGroupFlowGraph({
               id: ed.id,
               source: ed.source,
               target: ed.target,
-              sourceHandle: ed.sourceHandle,
-              targetHandle: ed.targetHandle,
+              sourceHandle: nextSourceHandle,
+              targetHandle: nextTargetHandle,
               config,
               isDark,
             })
@@ -242,14 +244,21 @@ export function useGroupFlowGraph({
       setEdges(nextEdges)
     }
 
-    persistArborescence(
-      serializeGraphNodes(nodes),
-      serializeGraphEdges(nextEdges),
-      undefined,
-      true,
-    )
+    persistArborescence(serializeGraphNodes(nodes), serializeGraphEdges(nextEdges), undefined, true)
     closeEdgeModal()
   }
+
+  const handleReconnect = useCallback(
+    (oldEdge: FlowEdgeType, newConnection: Connection) => {
+      if (oldEdge.id.startsWith('sim-tax-')) return
+      const targetEdge = edges.find((e) => e.id === oldEdge.id)
+      if (!targetEdge) return
+      const nextEdges = reconnectEdge(targetEdge, newConnection, edges)
+      setEdges(nextEdges)
+      persistArborescence(serializeGraphNodes(nodes), serializeGraphEdges(nextEdges), undefined, false)
+    },
+    [edges, nodes, persistArborescence, setEdges],
+  )
 
   const handleDeleteEdge = () => {
     if (!editingEdgeId) return
@@ -326,26 +335,63 @@ export function useGroupFlowGraph({
     [onNodesChange],
   )
 
+  const handleLabelDragStop = useCallback(
+    (edgeId: string, offset: { x: number; y: number } | undefined) => {
+      if (edgeId.startsWith('sim-tax-')) return
+      const nextEdges = edges.map((e) =>
+        e.id === edgeId && e.data
+          ? { ...e, data: { ...e.data, labelOffset: offset } }
+          : e,
+      )
+      setEdges(nextEdges)
+      persistArborescence(serializeGraphNodes(nodes), serializeGraphEdges(nextEdges), undefined, false)
+    },
+    [edges, nodes, persistArborescence, setEdges],
+  )
+
   const displayGraph = useMemo(() => {
-    if (!isSimulation) return { nodes, edges }
-    return buildSimulationDisplayGraph({
-      nodes,
-      edges,
-      simulationResult,
-      scenarioParams,
-      simulationAmount,
-      isDark,
-      etatMesure,
-      onInspectActor,
-    })
+    const raw = isSimulation
+      ? buildSimulationDisplayGraph({
+          nodes,
+          edges,
+          simulationResult,
+          scenarioParams,
+          simulationAmount,
+          isDark,
+          etatMesure,
+          onInspectActor,
+        })
+      : { nodes, edges }
+
+    const handlePillClick = (edgeId: string) => {
+      const target = raw.edges.find((e) => e.id === edgeId)
+      if (!target) return
+      if (isSimulation) {
+        if (target.id.startsWith('sim-tax-') && target.data?.inspectActorId) {
+          setInspectedItem({ kind: 'actor', id: target.data.inspectActorId })
+        } else if (target.data?.edgeKind !== 'ownership') {
+          setInspectedItem({ kind: 'edge', id: target.id })
+        }
+      } else {
+        setPendingConnection(null)
+        setEditingEdgeId(target.id)
+      }
+    }
+
+    return {
+      nodes: raw.nodes,
+      edges: decorateInteractiveEdges(raw.edges, handleLabelDragStop, handlePillClick),
+    }
   }, [
     edges,
     etatMesure,
+    handleLabelDragStop,
     isDark,
     isSimulation,
     nodes,
     onInspectActor,
     scenarioParams,
+    setInspectedItem,
     simulationAmount,
     simulationResult,
   ])
@@ -377,6 +423,7 @@ export function useGroupFlowGraph({
     handleNodesDelete,
     handleEdgesDelete,
     handleConnect,
+    handleReconnect,
     handleEdgeClick,
     modalLinkContext,
     editingEdgeId,

@@ -76,10 +76,11 @@ export function buildSimulationInputFromArborescence(
       const entity = entityById.get(n.entityId ?? n.id)
       const actorType = inferActorKind(n, entity)
       const taxRegime: 'IS' | 'IR' =
-        actorType === 'Compte perso' ||
+        n.taxRegime ??
+        (actorType === 'Compte perso' ||
         (entity?.taxRegime && entity.taxRegime.toUpperCase() === 'IR')
           ? 'IR'
-          : 'IS'
+          : 'IS')
 
       return {
         id: n.id,
@@ -90,6 +91,8 @@ export function buildSimulationInputFromArborescence(
         baseBalance: entity?.revolutBalance ?? n.amount ?? 0,
         entityId: entity?.id ?? n.entityId,
         taxOption: n.taxOption,
+        ruleIds: n.ruleIds,
+        ruleOverrides: n.ruleOverrides,
       }
     })
 

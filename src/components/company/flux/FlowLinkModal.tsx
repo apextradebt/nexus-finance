@@ -21,6 +21,7 @@ import {
   FlowLinkRulesPreview,
   computePreviewMatchedRules,
 } from './FlowLinkRulesPreview'
+import { EdgeGeometryControls } from './EdgeGeometryControls'
 
 export interface FlowLinkFormResult {
   edgeKind: 'flow' | 'ownership'
@@ -34,6 +35,8 @@ export interface FlowLinkFormResult {
   color: string
   lineStyle: EdgeStyleType
   curveType: EdgeCurveType
+  sourceHandle?: string
+  targetHandle?: string
   animated: boolean
   ruleOverrides?: Record<string, boolean>
 }
@@ -114,6 +117,15 @@ export const FlowLinkModal: React.FC<FlowLinkModalProps> = ({
   const [taxOption, setTaxOption] = useState<'PFU' | 'BAREME'>(
     initialEdge?.taxOption ?? scenarioParams.defaultTaxOption,
   )
+  const [curveType, setCurveType] = useState<EdgeCurveType>(
+    initialEdge?.curveType ?? 'default',
+  )
+  const [sourceHandle, setSourceHandle] = useState<string | undefined>(
+    initialEdge?.sourceHandle,
+  )
+  const [targetHandle, setTargetHandle] = useState<string | undefined>(
+    initialEdge?.targetHandle,
+  )
 
   const handleSelectFlowType = (nextType: SelectableFlowType) => {
     setFlowType(nextType)
@@ -173,7 +185,9 @@ export const FlowLinkModal: React.FC<FlowLinkModalProps> = ({
         amount: `${pct} %`,
         color: '#94A3B8',
         lineStyle: 'dashed',
-        curveType: 'default',
+        curveType,
+        sourceHandle,
+        targetHandle,
         animated: false,
       })
       return
@@ -199,7 +213,9 @@ export const FlowLinkModal: React.FC<FlowLinkModalProps> = ({
       amount: formattedLabelAmount,
       color: meta.color,
       lineStyle: meta.lineStyle,
-      curveType: initialEdge?.curveType ?? 'default',
+      curveType,
+      sourceHandle,
+      targetHandle,
       animated: true,
       ruleOverrides: initialEdge?.ruleOverrides,
     })
@@ -351,6 +367,18 @@ export const FlowLinkModal: React.FC<FlowLinkModalProps> = ({
           <FlowLinkRulesPreview isDark={isDark} matchedRules={matchedRules} />
         </div>
       )}
+
+      <div className="pt-4 mt-4 border-t border-slate-200/70 dark:border-slate-800">
+        <EdgeGeometryControls
+          isDark={isDark}
+          curveType={curveType}
+          sourceHandle={sourceHandle}
+          targetHandle={targetHandle}
+          onChangeCurveType={setCurveType}
+          onChangeSourceHandle={setSourceHandle}
+          onChangeTargetHandle={setTargetHandle}
+        />
+      </div>
 
       <div className="flex items-center justify-between gap-2 mt-6">
         {initialEdge && onDelete ? (
