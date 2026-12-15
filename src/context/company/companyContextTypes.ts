@@ -125,6 +125,7 @@ export interface CompanyContextType {
   toggleEdgeRuleOverride: (edgeId: string, ruleId: string, enabled: boolean) => void
   updateEdgeTaxOption: (edgeId: string, taxOption: 'PFU' | 'BAREME' | undefined) => void
   updateNodeTaxOption: (nodeId: string, taxOption: 'PFU' | 'BAREME' | undefined) => void
+  updateNodeFiscalParts: (nodeId: string, fiscalParts: number) => void
   upsertOwnershipEdge: (
     ownerId: string,
     targetId: string,

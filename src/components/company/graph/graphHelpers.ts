@@ -25,6 +25,7 @@ export interface ActorNodeData extends Record<string, unknown> {
   entityId?: string
   taxRegime?: 'IS' | 'IR'
   taxOption?: 'PFU' | 'BAREME'
+  fiscalParts?: number
   ruleIds?: string[]
   ruleOverrides?: Record<string, boolean>
   isDark: boolean
@@ -212,6 +213,7 @@ export function serializeGraphNodes(rfNodes: ActorNodeType[]): ArborescenceNode[
       entityId: n.data.entityId,
       taxRegime: n.data.taxRegime,
       taxOption: n.data.taxOption,
+      fiscalParts: n.data.fiscalParts,
       ruleIds: n.data.ruleIds,
       ruleOverrides: n.data.ruleOverrides,
     }))

@@ -3,6 +3,7 @@ import {
   POST_TAX_FLOW_TYPES,
   PRE_TAX_FLOW_TYPES,
   computeCompanyIS,
+  computePersonGlobalIR,
   evaluateRuleFormula,
   executeSingleFlow,
   isCompanyActor,
@@ -41,6 +42,7 @@ function createEmptyAccount(actor: ActorNode): ActorAccount {
     resultatNet: 0,
     tresorerieNette: 0,
     traceIS: [],
+    traceIR: [],
   }
 }
 
@@ -68,10 +70,6 @@ export function runSimulation(input: SimulationInput): SimulationResult {
     if (direct) {
       return { holdingPercent: direct.holdingPercent, holdingYears: direct.holdingYears }
     }
-    const reverse = ownershipMap.get(`${sourceActorId}->${targetActorId}`)
-    if (reverse) {
-      return { holdingPercent: reverse.holdingPercent, holdingYears: reverse.holdingYears }
-    }
     return { holdingPercent: 0, holdingYears: 0 }
   }
 
@@ -83,6 +81,9 @@ export function runSimulation(input: SimulationInput): SimulationResult {
     getOwnership,
     dividendsReceivedGrossByActor: new Map<string, number>(),
     dividendsTaxableByActor: new Map<string, number>(),
+    personSalaryNetBeforeIRByActor: new Map<string, number>(),
+    personBaremeDividendBaseByActor: new Map<string, number>(),
+    personGlobalIRByActor: new Map<string, number>(),
     fluxResults: [],
     totals: {
       etatImpots: 0,
@@ -197,6 +198,17 @@ export function runSimulation(input: SimulationInput): SimulationResult {
     }
   }
 
+  // PASSE 5 (Priorité 60) : IR progressif global par personne physique (salaires + dividendes au barème)
+  const irRules = input.rules
+    .filter((r) => r.executable && r.flowTypes?.includes('IR_GLOBAL'))
+    .sort((a, b) => (a.executionPriority ?? 60) - (b.executionPriority ?? 60))
+
+  for (const actor of input.actors) {
+    if (actor.actorType === 'Compte perso') {
+      computePersonGlobalIR(state, actor, irRules)
+    }
+  }
+
   // AGRÉGATION FINALE DES COMPTES & KPIS
   let revenuNetTotal = 0
 
@@ -211,10 +223,11 @@ export function runSimulation(input: SimulationInput): SimulationResult {
 
     if (actor.actorType === 'Client') {
       acc.resultatNet = 0
-      acc.tresorerieNette = -Math.round(grossOut)
+      acc.tresorerieNette = Math.round(grossOut)
     } else if (actor.actorType === 'Compte perso') {
-      acc.resultatNet = Math.round(netIn)
-      acc.tresorerieNette = Math.round(netIn)
+      const irGlobal = state.personGlobalIRByActor.get(actor.id) ?? 0
+      acc.resultatNet = Math.max(0, Math.round(netIn - irGlobal))
+      acc.tresorerieNette = acc.resultatNet
       revenuNetTotal += acc.resultatNet
     } else {
       const treso = Math.round(netIn - grossOut - acc.impotSocietes)

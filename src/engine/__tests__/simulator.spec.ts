@@ -258,10 +258,77 @@ describe('Moteur de simulation financière pur (src/engine)', () => {
     const divDirigeant = withBaremePerson.fluxResults.find((f) => f.flowId === 'f-div-p')!
     expect(divDirigeant.appliedRules.some((r) => r.ruleId === 'regle-dividendes-bareme')).toBe(true)
     // 50 000 € au Barème IR :
-    // PS 18,6 % = 9 300 € + CSG déductible 6,8 % = 3 400 €
-    // Assiette IR = 50 000 * 0,60 - 3 400 = 26 600 € -> IR = (26 600 - 11 497) * 11 % = 1 661,33 €
-    // Total prélèvements = 9 300 + 1 661,33 = 10 961 € -> Net reçu = 39 039 €
-    expect(divDirigeant.totalPrelevements).toBe(10961)
-    expect(divDirigeant.montantNetRecu).toBe(39039)
+    // PS 18,6 % = 9 300 € sur le flux + IR global sur (50 000 * 0,60 - 3 400 = 26 600 €) = 1 661 €
+    // Total impôts personne = 10 961 € -> Net final disponible = 39 039 €
+    expect(divDirigeant.totalPrelevements).toBe(9300)
+    expect(withBaremePerson.accountsByActorId['dirigeant'].impotRevenu).toBe(10961)
+    expect(withBaremePerson.accountsByActorId['dirigeant'].tresorerieNette).toBe(39039)
+  })
+
+  it('7. Multi-filiales Mère-Fille par lien (100 % vs 4 %), IR salaires cumulé (1 vs 2 parts) et Clients positifs', () => {
+    const cli1: ActorNode = { id: 'cli1', name: 'Client 1', actorType: 'Client', category: 'client', taxRegime: 'IS', baseBalance: 0 }
+    const cli2: ActorNode = { id: 'cli2', name: 'Client 2', actorType: 'Client', category: 'client', taxRegime: 'IS', baseBalance: 0 }
+    const sasA: ActorNode = { id: 'sasA', name: 'SAS Tech', actorType: 'SAS', category: 'company', taxRegime: 'IS', baseBalance: 0 }
+    const sasB: ActorNode = { id: 'sasB', name: 'SAS Conseil', actorType: 'SAS', category: 'company', taxRegime: 'IS', baseBalance: 0 }
+    const hold: ActorNode = {
+      id: 'hold',
+      name: 'Holding Groupe',
+      actorType: 'Holding',
+      category: 'holding',
+      taxRegime: 'IS',
+      baseBalance: 0,
+      ruleIds: ['regle-mere-fille'],
+    }
+    const dir: ActorNode = { id: 'dir', name: 'Dirigeant', actorType: 'Compte perso', category: 'person', taxRegime: 'IR', baseBalance: 0, fiscalParts: 1 }
+
+    const sim = runSimulation({
+      actors: [cli1, cli2, sasA, sasB, hold, dir],
+      ownershipEdges: [
+        { id: 'own-a', ownerId: 'hold', targetId: 'sasA', holdingPercent: 100, holdingYears: 3 },
+        { id: 'own-b', ownerId: 'hold', targetId: 'sasB', holdingPercent: 4, holdingYears: 3 },
+      ],
+      flowEdges: [
+        { id: 'ca1', sourceId: 'cli1', targetId: 'sasA', flowType: 'CA', inputMode: 'FIXED', amount: 300000 },
+        { id: 'ca2', sourceId: 'cli2', targetId: 'sasB', flowType: 'CA', inputMode: 'FIXED', amount: 100000 },
+        { id: 'fees', sourceId: 'sasA', targetId: 'hold', flowType: 'MANAGEMENT_FEES', inputMode: 'FIXED', amount: 30000 },
+        { id: 'divA', sourceId: 'sasA', targetId: 'hold', flowType: 'DIVIDENDES', inputMode: 'FIXED', amount: 100000 },
+        { id: 'divB', sourceId: 'sasB', targetId: 'hold', flowType: 'DIVIDENDES', inputMode: 'FIXED', amount: 2000 },
+        { id: 'sal', sourceId: 'sasA', targetId: 'dir', flowType: 'SALAIRE', inputMode: 'FIXED', amount: 60000 },
+      ],
+      rules: DEFAULT_FISCAL_RULES,
+      scenario: { defaultTaxOption: 'PFU' },
+    })
+
+    // Clients tous positifs
+    expect(sim.accountsByActorId['cli1'].tresorerieNette).toBe(300000)
+    expect(sim.accountsByActorId['cli2'].tresorerieNette).toBe(100000)
+
+    // Holding : 30k fees + 5k (QPFC 5 % sur 100k à 100 %) + 2k (100 % sur 2k à 4 %) = 37 000 € -> IS 15 % = 5 550 €
+    expect(sim.accountsByActorId['hold'].resultatAvantIS).toBe(37000)
+    expect(sim.accountsByActorId['hold'].impotSocietes).toBe(5550)
+    expect(sim.fluxResults.find((f) => f.flowId === 'divA')!.mereFilleStatus?.applicable).toBe(true)
+    expect(sim.fluxResults.find((f) => f.flowId === 'divB')!.mereFilleStatus?.applicable).toBe(false)
+
+    // Dirigeant : IR appliqué sur le salaire net après abattement 10 % et déduit de la trésorerie nette
+    const salFlow = sim.fluxResults.find((f) => f.flowId === 'sal')!
+    const dirAcc = sim.accountsByActorId['dir']
+    expect(dirAcc.impotRevenu).toBeGreaterThan(0)
+    expect(dirAcc.tresorerieNette).toBe(salFlow.montantNetRecu - dirAcc.impotRevenu)
+
+    // Quotient familial 2 parts réduit l'IR
+    const sim2Parts = runSimulation({
+      actors: [cli1, cli2, sasA, sasB, hold, { ...dir, fiscalParts: 2 }],
+      ownershipEdges: [
+        { id: 'own-a', ownerId: 'hold', targetId: 'sasA', holdingPercent: 100, holdingYears: 3 },
+        { id: 'own-b', ownerId: 'hold', targetId: 'sasB', holdingPercent: 4, holdingYears: 3 },
+      ],
+      flowEdges: [
+        { id: 'ca1', sourceId: 'cli1', targetId: 'sasA', flowType: 'CA', inputMode: 'FIXED', amount: 300000 },
+        { id: 'sal', sourceId: 'sasA', targetId: 'dir', flowType: 'SALAIRE', inputMode: 'FIXED', amount: 60000 },
+      ],
+      rules: DEFAULT_FISCAL_RULES,
+      scenario: { defaultTaxOption: 'PFU' },
+    })
+    expect(sim2Parts.accountsByActorId['dir'].impotRevenu).toBeLessThan(dirAcc.impotRevenu)
   })
 })

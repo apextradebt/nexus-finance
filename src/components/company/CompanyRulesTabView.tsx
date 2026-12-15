@@ -44,6 +44,9 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
     setSearchQuery,
     isAddModalOpen,
     setIsAddModalOpen,
+    editingRule,
+    setEditingRule,
+    modifiedDefaultRuleIds,
     showAgentPanel,
     setShowAgentPanel,
     showReviewQueue,
@@ -62,7 +65,8 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
     handleReviewRule,
     handleApproveAll,
     handleDeleteRule,
-    handleCreateCustomRule,
+    handleSaveRule,
+    handleResetDefaultRule,
   } = useCompanyRulesController()
 
   const isDark = theme === 'dark'
@@ -134,7 +138,10 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
           <button
             id="company-add-fiscal-rule-btn"
             type="button"
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={() => {
+              setEditingRule(null)
+              setIsAddModalOpen(true)
+            }}
             className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#111827] text-white text-xs font-semibold hover:bg-black transition shadow-md cursor-pointer"
           >
             <Plus size={14} />
@@ -188,6 +195,12 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
               key={rule.id}
               rule={rule}
               isDark={isDark}
+              isModifiedDefault={modifiedDefaultRuleIds.has(rule.id)}
+              onEdit={(r) => {
+                setEditingRule(r)
+                setIsAddModalOpen(true)
+              }}
+              onResetDefault={(r) => handleResetDefaultRule(r)}
               onDelete={(r) => void handleDeleteRule(r)}
             />
           ))
@@ -228,14 +241,19 @@ export const CompanyRulesTabView: React.FC<CompanyRulesTabViewProps> = ({
 
       {isAddModalOpen && (
         <AddFiscalRuleModal
+          key={editingRule?.id ?? 'new'}
           isDark={isDark}
           initialEntityType={
             selectedEntityType === 'ALL' ? activeEntity.type : selectedEntityType
           }
           initialActivity={selectedActivity}
           availableActivities={availableActivities}
-          onClose={() => setIsAddModalOpen(false)}
-          onCreate={handleCreateCustomRule}
+          editingRule={editingRule}
+          onClose={() => {
+            setIsAddModalOpen(false)
+            setEditingRule(null)
+          }}
+          onCreate={handleSaveRule}
         />
       )}
     </div>

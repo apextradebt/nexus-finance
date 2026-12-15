@@ -76,6 +76,8 @@ export interface ArborescenceNode {
   taxRegime?: 'IS' | 'IR'
   /** Option fiscale personnelle sur les dividendes reçus (prioritaire sur le défaut du scénario) */
   taxOption?: 'PFU' | 'BAREME'
+  /** Nombre de parts fiscales du foyer (quotient familial IR, défaut 1) */
+  fiscalParts?: number
   /** Règles fiscales explicitement rattachées à cet acteur */
   ruleIds?: string[]
   /** Activation/désactivation manuelle de règles fiscales sur cet acteur */

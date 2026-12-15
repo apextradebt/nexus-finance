@@ -80,10 +80,17 @@ export function useCompanyFiscalRules(
 
   const fiscalRules = useMemo<FiscalRuleItem[]>(() => {
     const hiddenSet = new Set(hiddenDefaultFiscalRuleIds)
-    const defaults = DEFAULT_FISCAL_RULES.filter((r) => !hiddenSet.has(r.id))
-    const merged = [...customFiscalRules, ...defaults]
+    const defaultIds = new Set(DEFAULT_FISCAL_RULES.map((r) => r.id))
+    const customById = new Map(customFiscalRules.map((r) => [r.id, r]))
+
+    const pureCustom = customFiscalRules.filter((r) => !defaultIds.has(r.id))
+    const defaultsWithOverrides = DEFAULT_FISCAL_RULES.filter(
+      (r) => !hiddenSet.has(r.id),
+    ).map((def) => customById.get(def.id) ?? def)
+
+    const merged = [...pureCustom, ...defaultsWithOverrides]
     return merged.map((rule) =>
-      rule.executable && !rule.validationStatus
+      rule.executable
         ? { ...rule, validationStatus: validateRuleAgainstPublicodes(rule) }
         : rule,
     )

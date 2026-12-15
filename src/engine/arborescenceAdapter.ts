@@ -91,6 +91,7 @@ export function buildSimulationInputFromArborescence(
         baseBalance: entity?.revolutBalance ?? n.amount ?? 0,
         entityId: entity?.id ?? n.entityId,
         taxOption: n.taxOption,
+        fiscalParts: n.fiscalParts,
         ruleIds: n.ruleIds,
         ruleOverrides: n.ruleOverrides,
       }

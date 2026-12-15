@@ -194,11 +194,28 @@ export function useArborescenceMutations({
     [latestArboRef, persistArborescence, setArborescenceVersion],
   )
 
+  const updateNodeFiscalParts = useCallback(
+    (nodeId: string, fiscalParts: number) => {
+      const clamped = Math.min(20, Math.max(0.5, fiscalParts))
+      const nextNodes = latestArboRef.current.nodes.map((node) =>
+        node.id === nodeId ? { ...node, fiscalParts: clamped } : node,
+      )
+      persistArborescence(
+        nextNodes,
+        latestArboRef.current.edges,
+        latestArboRef.current.simulationAmount,
+        false,
+      )
+    },
+    [latestArboRef, persistArborescence],
+  )
+
   return {
     toggleActorRuleOverride,
     addActorRule,
     removeActorRule,
     importScenarioGraph,
     updateEdgeGeometry,
+    updateNodeFiscalParts,
   }
 }

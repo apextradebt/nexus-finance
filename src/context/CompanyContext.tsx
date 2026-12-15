@@ -264,6 +264,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({
       toggleEdgeRuleOverride: arbo.toggleEdgeRuleOverride,
       updateEdgeTaxOption: arbo.updateEdgeTaxOption,
       updateNodeTaxOption: arbo.updateNodeTaxOption,
+      updateNodeFiscalParts: arbo.updateNodeFiscalParts,
       upsertOwnershipEdge: arbo.upsertOwnershipEdge,
       toggleActorRuleOverride: arbo.toggleActorRuleOverride,
       addActorRule: arbo.addActorRule,

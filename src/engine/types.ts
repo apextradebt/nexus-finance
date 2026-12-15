@@ -11,8 +11,9 @@ export type FlowType =
   | 'REINVESTISSEMENT'
   | 'PRET_INTRAGROUPE'
   | 'IS'
+  | 'IR_GLOBAL'
 
-export type SelectableFlowType = Exclude<FlowType, 'IS'>
+export type SelectableFlowType = Exclude<FlowType, 'IS' | 'IR_GLOBAL'>
 
 export const SELECTABLE_FLOW_TYPES: SelectableFlowType[] = [
   'CA',
@@ -178,6 +179,8 @@ export interface ActorNode {
   entityId?: string
   /** Option fiscale spécifique à cet acteur (ex: Personne physique : PFU ou Barème) */
   taxOption?: 'PFU' | 'BAREME'
+  /** Nombre de parts fiscales du foyer (défaut 1, pour le calcul du quotient familial IR) */
+  fiscalParts?: number
   /** Règles fiscales explicitement attachées à cet acteur */
   ruleIds?: string[]
   /** Surcharges on/off de règles fiscales sur cet acteur */
@@ -299,6 +302,7 @@ export interface ActorAccount {
   resultatNet: number
   tresorerieNette: number
   traceIS: string[]
+  traceIR: string[]
 }
 
 export interface SimulationResult {

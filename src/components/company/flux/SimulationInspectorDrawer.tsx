@@ -22,6 +22,7 @@ export const SimulationInspectorDrawer: React.FC<{
     updateEdgeTaxOption,
     updateEdgeGeometry,
     updateNodeTaxOption,
+    updateNodeFiscalParts,
     upsertOwnershipEdge,
     toggleActorRuleOverride,
     addActorRule,
@@ -142,6 +143,7 @@ export const SimulationInspectorDrawer: React.FC<{
               fiscalRules={fiscalRules}
               defaultTaxOption={scenarioParams.defaultTaxOption}
               onUpdateNodeTaxOption={updateNodeTaxOption}
+              onUpdateNodeFiscalParts={updateNodeFiscalParts}
               onToggleActorRule={toggleActorRuleOverride}
               onAddActorRule={addActorRule}
               onRemoveActorRule={removeActorRule}

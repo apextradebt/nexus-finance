@@ -39,29 +39,24 @@ export function buildSimulationDisplayGraph({
 } {
   const simNodes: ActorNodeType[] = nodes.map((n) => {
     const account = simulationResult.accountsByActorId[n.id]
-    if (n.id === 'client-input') {
-      return {
-        ...n,
-        data: {
-          ...n.data,
-          amount: scenarioParams.globalRevenue ?? simulationAmount,
-          isSimulation: true,
-          onSelect: () => onInspectActor(n.id),
-        },
-      }
-    }
+    const resolvedAmount =
+      n.data.category === 'client'
+        ? account && account.tresorerieNette > 0
+          ? Math.abs(account.tresorerieNette)
+          : n.id === 'client-input'
+            ? scenarioParams.globalRevenue ?? simulationAmount
+            : n.data.amount !== undefined
+              ? Math.abs(n.data.amount)
+              : undefined
+        : account
+          ? account.tresorerieNette
+          : n.data.amount
+
     return {
       ...n,
       data: {
         ...n.data,
-        amount:
-          n.data.category === 'client'
-            ? account
-              ? Math.abs(account.tresorerieNette)
-              : n.data.amount
-            : account
-              ? account.tresorerieNette
-              : n.data.amount,
+        amount: resolvedAmount,
         isSimulation: true,
         onSelect: () => onInspectActor(n.id),
       },

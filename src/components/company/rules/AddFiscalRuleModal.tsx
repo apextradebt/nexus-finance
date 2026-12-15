@@ -7,12 +7,18 @@ import {
   type FiscalRuleItem,
   type RuleStatus,
 } from '../../../data/fiscalRulesCatalog'
+import {
+  RuleEngineParamsSection,
+  buildEngineDraftFromRule,
+  serializeEngineDraft,
+} from './RuleEngineParamsSection'
 
 interface AddFiscalRuleModalProps {
   isDark: boolean
   initialEntityType: EntityType
   initialActivity: string
   availableActivities: string[]
+  editingRule?: FiscalRuleItem | null
   onClose: () => void
   onCreate: (rule: FiscalRuleItem) => void
 }
@@ -22,20 +28,32 @@ export function AddFiscalRuleModal({
   initialEntityType,
   initialActivity,
   availableActivities,
+  editingRule = null,
   onClose,
   onCreate,
 }: AddFiscalRuleModalProps) {
-  const [title, setTitle] = useState('')
-  const [status, setStatus] = useState<RuleStatus>('ok')
-  const [description, setDescription] = useState('')
-  const [entityTypes, setEntityTypes] = useState<EntityType[]>([
-    initialEntityType,
-  ])
-  const [activity, setActivity] = useState(initialActivity)
-  const [customActivity, setCustomActivity] = useState('')
-  const [sourceLabel, setSourceLabel] = useState('')
-  const [sourceUrl, setSourceUrl] = useState('')
-  const [validUntil, setValidUntil] = useState('')
+  const [title, setTitle] = useState(editingRule?.title ?? '')
+  const [status, setStatus] = useState<RuleStatus>(editingRule?.status ?? 'ok')
+  const [description, setDescription] = useState(editingRule?.description ?? '')
+  const [entityTypes, setEntityTypes] = useState<EntityType[]>(
+    editingRule?.entityTypes?.length ? [...editingRule.entityTypes] : [initialEntityType],
+  )
+  const initialAct = editingRule?.activityTypes?.[0] ?? initialActivity
+  const [activity, setActivity] = useState(
+    availableActivities.includes(initialAct) ? initialAct : initialActivity,
+  )
+  const [customActivity, setCustomActivity] = useState(
+    editingRule?.activityTypes?.[0] &&
+      !availableActivities.includes(editingRule.activityTypes[0])
+      ? editingRule.activityTypes[0]
+      : '',
+  )
+  const [sourceLabel, setSourceLabel] = useState(editingRule?.sourceLabel ?? '')
+  const [sourceUrl, setSourceUrl] = useState(editingRule?.sourceUrl ?? '')
+  const [validUntil, setValidUntil] = useState(editingRule?.validUntil ?? '')
+  const [engineDraft, setEngineDraft] = useState(() =>
+    buildEngineDraftFromRule(editingRule ?? undefined),
+  )
 
   const inputClass = `w-full px-3 py-2 rounded-xl border text-xs outline-none transition focus:ring-2 focus:ring-indigo-500 ${
     isDark
@@ -53,8 +71,10 @@ export function AddFiscalRuleModal({
     e.preventDefault()
     if (!title.trim() || !description.trim() || entityTypes.length === 0) return
 
+    const engineFields = serializeEngineDraft(engineDraft)
     onCreate({
-      id: `custom-rule-${Date.now()}`,
+      ...(editingRule ?? {}),
+      id: editingRule?.id ?? `custom-rule-${Date.now()}`,
       title: title.trim(),
       status,
       description: description.trim(),
@@ -63,7 +83,9 @@ export function AddFiscalRuleModal({
       sourceLabel: sourceLabel.trim() || undefined,
       sourceUrl: sourceUrl.trim() || undefined,
       validUntil: validUntil || undefined,
-      isCustom: true,
+      isCustom: editingRule ? editingRule.isCustom : true,
+      validationStatus: undefined,
+      ...engineFields,
     })
     onClose()
   }
@@ -72,7 +94,7 @@ export function AddFiscalRuleModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
       <form
         onSubmit={handleSubmit}
-        className={`w-full max-w-lg max-h-[90vh] flex flex-col rounded-[32px] p-6 shadow-2xl border overflow-hidden ${
+        className={`w-full max-w-2xl max-h-[90vh] flex flex-col rounded-[32px] p-6 shadow-2xl border overflow-hidden ${
           isDark
             ? 'bg-slate-900 border-slate-700 text-white'
             : 'bg-white border-slate-200 text-slate-900'
@@ -80,7 +102,9 @@ export function AddFiscalRuleModal({
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <h3 className="text-sm font-bold">
-            Nouvelle règle par type d'entreprise / d'activité
+            {editingRule
+              ? 'Modifier la règle fiscale'
+              : "Nouvelle règle par type d'entreprise / d'activité"}
           </h3>
           <button
             type="button"
@@ -234,6 +258,13 @@ export function AddFiscalRuleModal({
               className={inputClass}
             />
           </div>
+
+          <RuleEngineParamsSection
+            isDark={isDark}
+            inputClass={inputClass}
+            draft={engineDraft}
+            onChange={setEngineDraft}
+          />
         </div>
 
         <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">

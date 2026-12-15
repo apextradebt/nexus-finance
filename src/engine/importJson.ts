@@ -22,6 +22,7 @@ export interface ImportedActorJson {
   actorType?: ActorKind | string
   taxRegime?: 'IS' | 'IR'
   taxOption?: 'PFU' | 'BAREME'
+  fiscalParts?: number
   amount?: number
   balance?: number
   position?: { x: number; y: number }
@@ -285,6 +286,9 @@ export function parseAndHydrateScenarioJson(
       amount: numericAmt,
       taxRegime: item.raw.taxRegime ?? item.defaults.taxRegime,
       taxOption: item.raw.taxOption,
+      ...(typeof item.raw.fiscalParts === 'number' && item.raw.fiscalParts > 0
+        ? { fiscalParts: item.raw.fiscalParts }
+        : {}),
       ...(ruleIds.length > 0 ? { ruleIds } : {}),
       ...(Object.keys(mergedOverrides).length > 0 ? { ruleOverrides: mergedOverrides } : {}),
     })
@@ -462,6 +466,7 @@ export function exportArborescenceToScenarioJson(
           n.taxRegime ??
           (actorType === 'Compte perso' ? 'IR' : 'IS'),
         ...(n.taxOption ? { taxOption: n.taxOption } : {}),
+        ...(typeof n.fiscalParts === 'number' ? { fiscalParts: n.fiscalParts } : {}),
         ...(typeof n.amount === 'number' ? { amount: n.amount } : {}),
         position: n.position,
         ...(uniqueRules.length > 0 ? { rules: uniqueRules } : {}),

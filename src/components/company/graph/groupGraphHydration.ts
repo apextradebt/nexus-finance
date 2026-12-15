@@ -63,6 +63,7 @@ export function hydrateGroupNodes({
         entityId: sn.entityId || linkedEntity?.id,
         taxRegime: sn.taxRegime,
         taxOption: sn.taxOption,
+        fiscalParts: sn.fiscalParts,
         ruleIds: sn.ruleIds,
         ruleOverrides: sn.ruleOverrides,
         isDark,

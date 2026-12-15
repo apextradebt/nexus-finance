@@ -1,5 +1,5 @@
-import { formatEuros } from './format'
-import { evaluateRuleFormula } from './formulaEvaluator'
+import { formatEuros, formatPercent } from './format'
+import { evaluateProgressiveBrackets, evaluateRuleFormula } from './formulaEvaluator'
 import { matchRulesForFlow } from './ruleMatcher'
 import {
   FLOW_TYPE_META,
@@ -49,6 +49,9 @@ export interface SimulationExecutionState {
   }
   dividendsReceivedGrossByActor: Map<string, number>
   dividendsTaxableByActor: Map<string, number>
+  personSalaryNetBeforeIRByActor: Map<string, number>
+  personBaremeDividendBaseByActor: Map<string, number>
+  personGlobalIRByActor: Map<string, number>
   fluxResults: FluxResult[]
   totals: {
     etatImpots: number
@@ -99,28 +102,32 @@ export function executeSingleFlow(
 
   if (isInterCompanyISDividend) {
     // Un dividende reçu par une société à l'IS ne subit pas d'impôt forfaitaire isolé sur la flèche :
-    // le brut entre en trésorerie et seule sa part imposable (5 % QPFC ou 100 %) s'ajoute à l'assiette IS unique.
+    // le brut entre en trésorerie et seule sa part imposable (lue depuis la règle mère-fille active, ou 100 %) s'ajoute à l'assiette IS unique.
+    const mereFilleDef = state.rules.find((r) => r.calculationType === 'MERE_FILLE_QPFC')
     const mereFilleRule = activeRules.find((r) => r.calculationType === 'MERE_FILLE_QPFC')
     const mereFilleDisabled = disabledRuleIds.some((id) => {
       const def = state.rules.find((r) => r.id === id)
       return def?.calculationType === 'MERE_FILLE_QPFC'
     })
 
+    const minPct = mereFilleDef?.conditions?.[0]?.minHoldingPercent
+    const minYrs = mereFilleDef?.conditions?.[0]?.minHoldingYears
     const applicable = Boolean(mereFilleRule)
-    const qpfRate = mereFilleRule?.parameters?.qpfRate ?? 0.05
+    const qpfRate = mereFilleRule?.parameters?.qpfRate ?? 1
     const taxableShare = applicable ? qpfRate : 1
     const taxableBase = montantBrut * taxableShare
     const taxableSharePercent = Math.round(taxableShare * 1000) / 10
+    const exemptPercent = Math.round((1 - taxableShare) * 1000) / 10
 
     let reason: string
     if (applicable) {
-      reason = `Détention ${holdingPercent} % (≥ 5 %) sur ${holdingYears} an(s) : exonération 95 %, QPFC ${taxableSharePercent} % (${formatEuros(taxableBase)}) intégrée à l'assiette IS de ${targetActor.name}`
+      reason = `Détention ${holdingPercent} %${minPct !== undefined ? ` (≥ ${minPct} %)` : ''} sur ${holdingYears} an(s) : exonération ${exemptPercent} %, QPFC ${taxableSharePercent} % (${formatEuros(taxableBase)}) intégrée à l'assiette IS de ${targetActor.name}`
     } else if (mereFilleDisabled) {
       reason = `Régime mère-fille désactivé manuellement : 100 % (${formatEuros(montantBrut)}) intégré à l'assiette IS de ${targetActor.name}`
-    } else if (holdingPercent < 5) {
-      reason = `Détention ${holdingPercent} % (< 5 % requis) : 100 % (${formatEuros(montantBrut)}) intégré à l'assiette IS de ${targetActor.name}`
-    } else if (holdingYears < 2) {
-      reason = `Durée de détention ${holdingYears} an(s) (< 2 ans requis) : 100 % (${formatEuros(montantBrut)}) intégré à l'assiette IS de ${targetActor.name}`
+    } else if (minPct !== undefined && holdingPercent < minPct) {
+      reason = `Détention ${holdingPercent} % (< ${minPct} % requis) : 100 % (${formatEuros(montantBrut)}) intégré à l'assiette IS de ${targetActor.name}`
+    } else if (minYrs !== undefined && holdingYears < minYrs) {
+      reason = `Durée de détention ${holdingYears} an(s) (< ${minYrs} an(s) requis) : 100 % (${formatEuros(montantBrut)}) intégré à l'assiette IS de ${targetActor.name}`
     } else {
       reason = `Hors régime mère-fille : 100 % (${formatEuros(montantBrut)}) intégré à l'assiette IS de ${targetActor.name}`
     }
@@ -160,10 +167,72 @@ export function executeSingleFlow(
 
     traceCalcul.push(reason)
     traceCalcul.push(
-      `Aucun prélèvement isolé sur la flèche : l'IS est calculé globalement sur le résultat fiscal de ${targetActor.name} (15 % jusqu'à 42 500 €, puis 25 %).`,
+      `Aucun prélèvement isolé sur la flèche : l'IS est calculé globalement sur le résultat fiscal de ${targetActor.name}.`,
     )
   } else {
     for (const rule of activeRules) {
+      // Dividendes au barème IR sur une personne : les prélèvements sociaux (taux lu sur la règle)
+      // sont prélevés sur le flux, et la base imposable IR est cumulée dans le calcul IR global de la personne.
+      const isPersonBaremeDividendRule =
+        flow.flowType === 'DIVIDENDES' &&
+        targetActor.actorType === 'Compte perso' &&
+        rule.calculationType === 'PROGRESSIVE_BRACKETS' &&
+        (rule.parameters?.socialLeviesRate !== undefined ||
+          rule.parameters?.abatementRate !== undefined)
+
+      if (isPersonBaremeDividendRule) {
+        const psRate = rule.parameters?.socialLeviesRate ?? 0
+        const abatementRate = rule.parameters?.abatementRate ?? 0
+        const csgRate = rule.parameters?.deductibleCsgRate ?? 0
+        const psAmount = Math.max(0, montantBrut * psRate)
+        const csgDeductible = montantBrut * csgRate
+        const irBase = Math.max(0, montantBrut * (1 - abatementRate) - csgDeductible)
+
+        state.personBaremeDividendBaseByActor.set(
+          targetActor.id,
+          (state.personBaremeDividendBaseByActor.get(targetActor.id) ?? 0) + irBase,
+        )
+
+        const ruleTrace: string[] = []
+        if (psRate > 0) {
+          ruleTrace.push(
+            `Prélèvements sociaux (${formatPercent(psRate)}) sur ${formatEuros(montantBrut)} = ${formatEuros(psAmount)}`,
+          )
+        }
+        ruleTrace.push(
+          `Assiette IR dividendes (abattement ${formatPercent(abatementRate)}${csgRate > 0 ? `, CSG déductible ${formatPercent(csgRate)}` : ''}) : ${formatEuros(irBase)} cumulée dans l'IR global de ${targetActor.name}`,
+        )
+
+        const dest = rule.taxDestination ?? 'ETAT_FISC'
+        appliedRules.push({
+          ruleId: rule.id,
+          ruleTitle: rule.title,
+          calculationType: 'PROGRESSIVE_BRACKETS',
+          taxDestination: dest,
+          amount: Math.round(psAmount),
+          trace: ruleTrace,
+          sourceLabel: rule.sourceLabel,
+          sourceUrl: rule.sourceUrl,
+          legiArticleId: rule.legiArticleId,
+          validationStatus: rule.validationStatus,
+        })
+        traceCalcul.push(...ruleTrace)
+
+        if (dest !== 'NONE' && psAmount > 0) {
+          totalPrelevements += psAmount
+          prelevements.push({
+            ruleId: rule.id,
+            ruleTitle: `${rule.title} (PS)`,
+            destination: dest,
+            amount: Math.round(psAmount),
+            rateEffective: montantBrut > 0 ? psAmount / montantBrut : 0,
+          })
+          if (dest === 'URSSAF') state.totals.etatUrssaf += psAmount
+          else state.totals.etatImpots += psAmount
+        }
+        continue
+      }
+
       const evaluated = evaluateRuleFormula(rule, {
         base: montantBrut,
         holdingPercent,
@@ -226,6 +295,13 @@ export function executeSingleFlow(
 
   if (flow.flowType === 'CA') {
     state.totals.chiffreAffaires += montantBrut
+  }
+
+  if (flow.flowType === 'SALAIRE' && targetActor.actorType === 'Compte perso') {
+    state.personSalaryNetBeforeIRByActor.set(
+      targetActor.id,
+      (state.personSalaryNetBeforeIRByActor.get(targetActor.id) ?? 0) + montantNetRecu,
+    )
   }
 
   if (PRE_TAX_FLOW_TYPES.has(flow.flowType) && isCompanyActor(sourceActor)) {
@@ -314,22 +390,10 @@ export function computeCompanyIS(
         Math.max(0, acc.entreesBrutes - acc.chargesDeductibles - isAmount),
       )
     } else {
-      const trancheReduite = Math.min(resultatAvantIS, 42500)
-      const trancheNormale = Math.max(0, resultatAvantIS - 42500)
-      const isAmount = Math.round(trancheReduite * 0.15 + trancheNormale * 0.25)
-      acc.impotSocietes += isAmount
-      acc.traceIS.push(
-        `IS 15 % sur ${formatEuros(trancheReduite)} = ${formatEuros(trancheReduite * 0.15)}`,
-      )
-      if (trancheNormale > 0) {
-        acc.traceIS.push(
-          `IS 25 % sur ${formatEuros(trancheNormale)} = ${formatEuros(trancheNormale * 0.25)}`,
-        )
-      }
-      state.totals.etatImpots += isAmount
+      acc.traceIS.push(`Aucune règle IS active dans le catalogue pour ${actor.name}.`)
       distributableByActor.set(
         actor.id,
-        Math.max(0, acc.entreesBrutes - acc.chargesDeductibles - isAmount),
+        Math.max(0, acc.entreesBrutes - acc.chargesDeductibles),
       )
     }
   } else {
@@ -338,4 +402,60 @@ export function computeCompanyIS(
       Math.max(0, acc.entreesBrutes - acc.chargesDeductibles),
     )
   }
+}
+
+export function computePersonGlobalIR(
+  state: SimulationExecutionState,
+  actor: ActorNode,
+  irRules: ExecutableFiscalRule[],
+): void {
+  const acc = state.accountsByActorId[actor.id]
+  const salaryNet = state.personSalaryNetBeforeIRByActor.get(actor.id) ?? 0
+  const divBaremeBase = state.personBaremeDividendBaseByActor.get(actor.id) ?? 0
+  if (salaryNet <= 0 && divBaremeBase <= 0) return
+
+  const candidateIrRules = irRules.filter(
+    (r) => !r.sourceActorTypes?.length || r.sourceActorTypes.includes(actor.actorType),
+  )
+  const activeIrRule = candidateIrRules.find(
+    (r) => actor.ruleOverrides?.[r.id] !== false,
+  )
+
+  if (candidateIrRules.length > 0 && !activeIrRule) {
+    acc.traceIR.push(`Calcul IR barème désactivé manuellement sur ${actor.name} : 0 €`)
+    return
+  }
+  if (!activeIrRule) return
+
+  const salaryAbatement = activeIrRule.parameters?.abatementRate ?? 0
+  const brackets = activeIrRule.parameters?.brackets ?? []
+  const salaryTaxable = Math.max(0, salaryNet * (1 - salaryAbatement))
+  const totalTaxable = salaryTaxable + divBaremeBase
+
+  if (salaryNet > 0) {
+    acc.traceIR.push(
+      `Salaire net imposable (${formatEuros(salaryNet)} après abattement ${formatPercent(salaryAbatement)}) : ${formatEuros(salaryTaxable)}`,
+    )
+  }
+  if (divBaremeBase > 0) {
+    acc.traceIR.push(`Dividendes au barème (base imposable IR) : ${formatEuros(divBaremeBase)}`)
+  }
+  if (salaryNet > 0 && divBaremeBase > 0) {
+    acc.traceIR.push(`Revenu imposable cumulé : ${formatEuros(totalTaxable)}`)
+  }
+
+  const parts = Math.max(0.5, actor.fiscalParts ?? 1)
+  const quotient = totalTaxable / parts
+  const { total: irPerPart, lines } = evaluateProgressiveBrackets(quotient, brackets)
+  const irAmount = Math.round(irPerPart * parts)
+
+  if (parts !== 1) {
+    acc.traceIR.push(`Quotient familial (${parts} parts) : ${formatEuros(quotient)} / part`)
+  }
+  acc.traceIR.push(...lines)
+  acc.traceIR.push(`Impôt sur le revenu global (${parts} part${parts > 1 ? 's' : ''}) = ${formatEuros(irAmount)}`)
+
+  acc.impotRevenu += irAmount
+  state.totals.etatImpots += irAmount
+  state.personGlobalIRByActor.set(actor.id, irAmount)
 }

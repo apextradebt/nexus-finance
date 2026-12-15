@@ -68,10 +68,6 @@ export function matchRulesForFlow(
   const flowOverrides = ctx.flow.ruleOverrides ?? {}
   const sourceOverrides = ctx.sourceActor.ruleOverrides ?? {}
   const targetOverrides = ctx.targetActor.ruleOverrides ?? {}
-  const actorExplicitRuleIds = new Set<string>([
-    ...(ctx.sourceActor.ruleIds ?? []),
-    ...(ctx.targetActor.ruleIds ?? []),
-  ])
 
   const matched = rules
     .filter((rule) => {
@@ -94,16 +90,7 @@ export function matchRulesForFlow(
         return false
       }
 
-      // Si explicitement activée sur l'un des acteurs (via actor.rules ou override = true)
-      const explicitlyAttached =
-        actorExplicitRuleIds.has(rule.id) ||
-        sourceOverrides[rule.id] === true ||
-        targetOverrides[rule.id] === true
-
       if (rule.conditions && rule.conditions.length > 0) {
-        if (explicitlyAttached && rule.calculationType === 'MERE_FILLE_QPFC') {
-          return true
-        }
         return rule.conditions.every((cond) => matchesCondition(cond, ctx))
       }
 

@@ -93,6 +93,15 @@ export const ActorRulesSection: React.FC<ActorRulesSectionProps> = ({
       }
     }
 
+    // Règles IR global applicables aux personnes physiques
+    if (inspectedAccount.actorType === 'Compte perso') {
+      for (const r of fiscalRules) {
+        if (r.executable && r.flowTypes?.includes('IR_GLOBAL')) {
+          ids.add(r.id)
+        }
+      }
+    }
+
     // Règles déclenchées sur les flux entrants ou sortants de cet acteur
     for (const flow of simulationResult.fluxResults) {
       if (

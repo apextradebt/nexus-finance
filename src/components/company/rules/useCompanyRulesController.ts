@@ -3,6 +3,7 @@ import { useCompany } from '../../../context/CompanyContext'
 import type { EntityType } from '../../../types/company'
 import {
   ACTIVITY_TYPES,
+  DEFAULT_FISCAL_RULES,
   type FiscalRuleItem,
   type RuleStatus,
 } from '../../../data/fiscalRulesCatalog'
@@ -35,6 +36,7 @@ export function useCompanyRulesController() {
   const [statusFilter, setStatusFilter] = useState<RuleStatus | 'ALL'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [editingRule, setEditingRule] = useState<FiscalRuleItem | null>(null)
 
   const [showAgentPanel, setShowAgentPanel] = useState(false)
   const [showReviewQueue, setShowReviewQueue] = useState(false)
@@ -257,8 +259,38 @@ export function useCompanyRulesController() {
     })
   }, [allRules, selectedEntityType, selectedActivity, statusFilter, searchQuery])
 
-  const handleCreateCustomRule = (rule: FiscalRuleItem) => {
-    void saveFiscalRulesState([rule, ...customFiscalRules])
+  const defaultRuleIds = useMemo(
+    () => new Set(DEFAULT_FISCAL_RULES.map((r) => r.id)),
+    [],
+  )
+  const modifiedDefaultRuleIds = useMemo(
+    () =>
+      new Set(
+        customFiscalRules
+          .filter((r) => defaultRuleIds.has(r.id))
+          .map((r) => r.id),
+      ),
+    [customFiscalRules, defaultRuleIds],
+  )
+
+  const handleSaveRule = (rule: FiscalRuleItem) => {
+    const exists = customFiscalRules.some((r) => r.id === rule.id)
+    const nextCustom = exists
+      ? customFiscalRules.map((r) => (r.id === rule.id ? rule : r))
+      : [rule, ...customFiscalRules]
+    void saveFiscalRulesState(nextCustom)
+    pushToast(
+      'success',
+      exists || defaultRuleIds.has(rule.id)
+        ? `Règle « ${rule.title} » mise à jour (simulation recalculée)`
+        : `Règle « ${rule.title} » ajoutée`,
+    )
+  }
+
+  const handleResetDefaultRule = (rule: FiscalRuleItem) => {
+    const nextCustom = customFiscalRules.filter((r) => r.id !== rule.id)
+    void saveFiscalRulesState(nextCustom)
+    pushToast('info', `Règle « ${rule.title} » réinitialisée par défaut`)
   }
 
   return {
@@ -273,6 +305,9 @@ export function useCompanyRulesController() {
     setSearchQuery,
     isAddModalOpen,
     setIsAddModalOpen,
+    editingRule,
+    setEditingRule,
+    modifiedDefaultRuleIds,
     showAgentPanel,
     setShowAgentPanel,
     showReviewQueue,
@@ -291,6 +326,7 @@ export function useCompanyRulesController() {
     handleReviewRule,
     handleApproveAll,
     handleDeleteRule,
-    handleCreateCustomRule,
+    handleSaveRule,
+    handleResetDefaultRule,
   }
 }

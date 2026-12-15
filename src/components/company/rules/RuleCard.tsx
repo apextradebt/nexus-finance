@@ -1,5 +1,14 @@
 import { motion } from 'framer-motion'
-import { AlertTriangle, CalendarClock, CheckCircle2, Cpu, ExternalLink, Trash2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Cpu,
+  ExternalLink,
+  Pencil,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import {
   getRuleValidityInfo,
   RULE_STATUS_META,
@@ -10,10 +19,20 @@ import { openExternalUrl } from '../../../utils/openExternalUrl'
 interface RuleCardProps {
   rule: FiscalRuleItem
   isDark: boolean
+  isModifiedDefault?: boolean
+  onEdit: (rule: FiscalRuleItem) => void
+  onResetDefault?: (rule: FiscalRuleItem) => void
   onDelete: (rule: FiscalRuleItem) => void
 }
 
-export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
+export function RuleCard({
+  rule,
+  isDark,
+  isModifiedDefault = false,
+  onEdit,
+  onResetDefault,
+  onDelete,
+}: RuleCardProps) {
   const meta = RULE_STATUS_META[rule.status]
   const validity = getRuleValidityInfo(rule.validUntil)
 
@@ -54,6 +73,11 @@ export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
           {rule.isCustom && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/15 text-purple-500">
               Personnalisée
+            </span>
+          )}
+          {isModifiedDefault && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              Modifiée
             </span>
           )}
           {rule.isBossRule && (
@@ -110,6 +134,27 @@ export function RuleCard({ rule, isDark, onDelete }: RuleCardProps) {
                 {act}
               </span>
             ))}
+          {isModifiedDefault && onResetDefault && (
+            <button
+              type="button"
+              onClick={() => onResetDefault(rule)}
+              title="Réinitialiser aux valeurs par défaut"
+              aria-label={`Réinitialiser ${rule.title}`}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors cursor-pointer"
+            >
+              <RotateCcw size={12} />
+              <span>Réinitialiser</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onEdit(rule)}
+            title="Modifier cette règle et ses paramètres"
+            aria-label={`Modifier ${rule.title}`}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-indigo-500/10 transition-colors cursor-pointer"
+          >
+            <Pencil size={13} />
+          </button>
           <button
             type="button"
             onClick={() => onDelete(rule)}
