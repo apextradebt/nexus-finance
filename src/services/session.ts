@@ -1,6 +1,9 @@
 import { API_URL_CHANGED_EVENT, getApiBaseUrl } from '../lib/api/apiConfig';
 import { AuthenticationError } from '../lib/api/services/auth.login.service';
-import type { LoggedUserDto, SavedSessionObject } from '../lib/api/types/auth.types';
+import type { LoggedUserDto, SavedSessionObject, SessionDto } from '../lib/api/types/auth.types';
+
+export type { LoggedUserDto, SavedSessionObject, SessionDto };
+export type UtilisateurConnecte = LoggedUserDto;
 
 /*
  * Session de l'utilisateur : connexion avec un compte Nextcloud via l'API (POST /auth/login),

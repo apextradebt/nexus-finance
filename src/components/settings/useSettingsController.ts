@@ -4,7 +4,7 @@ import {
   resetApiBaseUrl,
   setApiBaseUrl,
   testApiConnection,
-} from '../../services/apiConfig'
+} from '../../lib/api/apiConfig'
 import { useRoadmap } from '../../context/RoadmapContext'
 import { useCompany } from '../../context/CompanyContext'
 

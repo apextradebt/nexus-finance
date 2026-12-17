@@ -1,6 +1,6 @@
 import React from 'react'
 import { AlertCircle, CheckCircle2, Loader2, Plug, RotateCcw, Server } from 'lucide-react'
-import { DEFAULT_API_BASE_URL } from '../../services/apiConfig'
+import { DEFAULT_API_BASE_URL } from '../../lib/api/apiConfig'
 import type { ApiConnectionState } from './useSettingsController'
 
 interface ApiConnectionSectionProps {

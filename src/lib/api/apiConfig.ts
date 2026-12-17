@@ -46,6 +46,8 @@ export const getApiUrl = () => {
   }
 };
 
+export const DEFAULT_API_BASE_URL = getApiUrl();
+
 export function setApiBaseUrl(rawUrl: string): string {
   const normalized = normalizeApiBaseUrl(rawUrl);
   try {

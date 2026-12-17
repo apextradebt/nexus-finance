@@ -17,7 +17,7 @@ import {
   type CrawlJobStatus,
   type CrawlMode,
 } from '../../../services/legalWatchApi'
-import { API_URL_CHANGED_EVENT } from '../../../services/apiConfig'
+import { API_URL_CHANGED_EVENT } from '../../../lib/api/apiConfig'
 
 export function useCompanyRulesController() {
   const {

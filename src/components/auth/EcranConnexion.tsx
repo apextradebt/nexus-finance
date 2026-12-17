@@ -2,6 +2,7 @@ import { Loader2, LogIn, Server, Shield } from 'lucide-react';
 import { useState } from 'react';
 import { getApiBaseUrl, setApiBaseUrl, testApiConnection } from '../../lib/api/apiConfig';
 import { useLoginMutation } from '../../lib/api/hooks/mutations/useLoginMutation';
+import { authMutations } from '../../lib/api/mutations/auth.mutations';
 import type { LoginRequestPayload } from '../../lib/api/types/auth.payload.types';
 
 interface EcranConnexionProps {
@@ -39,9 +40,8 @@ export default function EcranConnexion({ theme, message }: EcranConnexionProps) 
       await loginMutation(payload);
       // La session est enregistrée : l'application s'affiche automatiquement
     } catch (err) {
-      setErreur(err instanceof Error ? err.message : 'Connexion impossible.');
+      setErreur(authMutations.login.meta.errorMessage(err));
       setMotDePasse('');
-    } finally {
     }
   };
 

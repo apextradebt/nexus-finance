@@ -1,6 +1,6 @@
 import type { CompanyMember } from '../../types/user'
 import { apiFetch, apiUploadFormData } from '../session'
-import { getApiBaseUrl } from '../apiConfig'
+import { getApiBaseUrl } from '../../lib/api/apiConfig'
 import { saveBlobToDisk } from '../fileDownload'
 import {
   RoadmapApiError,

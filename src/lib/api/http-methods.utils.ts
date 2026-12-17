@@ -1,4 +1,4 @@
-import type { AxiosInstance } from 'axios';
+import type { AxiosInstance, AxiosResponse } from 'axios';
 
 /**
  * Fetches data from an API route with a configured Axios instance
@@ -6,7 +6,7 @@ import type { AxiosInstance } from 'axios';
  * @param route Route URI to get data from
  * @returns Full axios response with data of type R
  */
-export const get = <R>(instance: AxiosInstance, route: string) => {
+export const get = <R>(instance: AxiosInstance, route: string): Promise<AxiosResponse<R>> => {
   return instance.get<R>(route);
 };
 
@@ -17,8 +17,8 @@ export const get = <R>(instance: AxiosInstance, route: string) => {
  * @param data Request body for the API service
  * @returns Full axios response with data of type R
  */
-export const post = <R, D>(instance: AxiosInstance, route: string, data: D) => {
-  return instance.post<any, R, D, any>(route, data);
+export const post = <R, D>(instance: AxiosInstance, route: string, data: D): Promise<AxiosResponse<R>> => {
+  return instance.post<R, AxiosResponse<R>, D>(route, data);
 };
 
 /**
@@ -28,8 +28,8 @@ export const post = <R, D>(instance: AxiosInstance, route: string, data: D) => {
  * @param data Request body for the API service
  * @returns Full axios response with data of type R
  */
-export const put = <R, D>(instance: AxiosInstance, route: string, data: D) => {
-  return instance.put<any, R, D, any>(route, data);
+export const put = <R, D>(instance: AxiosInstance, route: string, data: D): Promise<AxiosResponse<R>> => {
+  return instance.put<R, AxiosResponse<R>, D>(route, data);
 };
 
 /**
@@ -39,8 +39,8 @@ export const put = <R, D>(instance: AxiosInstance, route: string, data: D) => {
  * @param data Request body for the API service
  * @returns Full axios response with data of type R
  */
-export const patch = <R, D>(instance: AxiosInstance, route: string, data: D) => {
-  return instance.put<any, R, D, any>(route, data);
+export const patch = <R, D>(instance: AxiosInstance, route: string, data: D): Promise<AxiosResponse<R>> => {
+  return instance.patch<R, AxiosResponse<R>, D>(route, data);
 };
 
 /**
@@ -49,6 +49,6 @@ export const patch = <R, D>(instance: AxiosInstance, route: string, data: D) => 
  * @param route Route URI to get data from
  * @returns Full axios response with data of type R
  */
-export const httpDelete = (instance: AxiosInstance, route: string) => {
-  return instance.delete(route);
+export const httpDelete = <R = unknown>(instance: AxiosInstance, route: string): Promise<AxiosResponse<R>> => {
+  return instance.delete<R>(route);
 };

@@ -1,6 +1,6 @@
 import type { ProjectCategory, SubTask, TaskDependency } from '../../types/roadmap'
 import { apiFetch } from '../session'
-import { getApiBaseUrl } from '../apiConfig'
+import { getApiBaseUrl } from '../../lib/api/apiConfig'
 
 const FRENCH_MONTHS: Record<string, number> = {
   jan: 0,
