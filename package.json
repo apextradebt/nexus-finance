@@ -17,11 +17,13 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
     "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-opener": "~2.7.3",
     "@tauri-apps/plugin-process": "~2.4.0",
     "@tauri-apps/plugin-updater": "~2.14.1",
     "@xyflow/react": "^13.0.2",
+    "axios": "^1.22.0",
     "framer-motion": "^14.14.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.77.0",
